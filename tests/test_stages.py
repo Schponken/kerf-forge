@@ -9,7 +9,7 @@ from kerf import stages
 def project(tmp_path, structural=False, moving=False, wiring=False):
     item = SimpleNamespace(spec={"structural": structural})
     data = {"requirements": [{"id": "sizing", "check": "cantilever_stress", "part": "arm"}] if structural else [],
-            "assembly": {"joints": [{"name": "pivot", "child": "arm.axis", "range": [-30, 30]}] if moving else []},
+            "assembly": {"root": "arm", "joints": [{"name": "pivot", "child": "arm.axis", "range": [-30, 30]}] if moving else []},
             "wiring": [{"id": "lead", "route": [[0, 0, 0]], "length_mm": 100}] if wiring else []}
     (tmp_path / "project.yaml").write_text("contract")
     return SimpleNamespace(dir=tmp_path, data=data, printed={"arm": item}, items={"arm": item},
@@ -35,6 +35,16 @@ def test_grandfather_and_simple_part(tmp_path):
     assert not stages.status(p)["detail_unlocked"]
     p.data["requirements"] = []
     p.printed["arm"].spec = {}
+    assert stages.status(p)["detail_unlocked"]
+
+
+@pytest.mark.parametrize("root", [None, "", "typo", []])
+def test_unfinished_assembly_root_keeps_even_simple_project_locked(tmp_path, root):
+    p = project(tmp_path)
+    stages.initialize(tmp_path)
+    p.data["assembly"]["root"] = root
+    assert not stages.status(p)["detail_unlocked"]
+    p.data["assembly"]["root"] = "arm"
     assert stages.status(p)["detail_unlocked"]
 
 

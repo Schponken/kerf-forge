@@ -350,7 +350,7 @@ details.raw summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:
 .briefing h2{font-size:18px;line-height:1.4;margin:0 0 4px}.briefing-aside>p{margin:0 0 22px}
 .briefing-details{border-top:1px solid var(--line);padding:15px 0;margin:0}.briefing-details>summary{font-weight:600;font-size:14px}.briefing-details>summary>span{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin:3px 0 0 18px}
 .briefing .igrid{grid-template-columns:minmax(0,1fr);gap:14px;margin:20px 0}.briefing-details>label{font-size:12.5px;color:var(--muted)}.briefing-details #i_notes{min-height:100px}
-.briefing-actions{border-top:1px solid var(--line);padding-top:22px;margin-top:2px}.briefing-actions button{width:100%;white-space:normal}.briefing-actions #nquote{padding:11px 14px}.briefing-actions p{font-size:12.5px;margin:10px 0 18px}.briefing-actions #nstart{background:none;font-size:12.5px;border-color:transparent;padding:4px 0;text-decoration:underline;text-underline-offset:4px;color:var(--muted)}
+.briefing-actions{border-top:1px solid var(--line);padding-top:22px;margin-top:2px}.briefing-actions button{width:100%;white-space:normal}.briefing-actions #nquote{padding:11px 14px}.briefing-actions p{font-size:12.5px;margin:10px 0 18px}.briefing-actions input[type=checkbox]{width:auto;margin-inline-end:6px}.briefing-actions #nstart{background:none;font-size:12.5px;border-color:transparent;padding:4px 0;text-decoration:underline;text-underline-offset:4px;color:var(--muted)}
 .briefing .scenario-fields{gap:18px;margin:26px 0 0;padding-top:24px;border-top:1px solid var(--line)}.briefing .scenario-fields label{font-size:14px;gap:7px}.briefing .scenario-fields p{margin:0}
 .briefing-comparison{grid-column:1/-1;min-width:0;scroll-margin-top:24px}.briefing-comparison:empty{display:none}.briefing-comparison-head{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-top:30px;border-top:1px solid var(--line);margin-bottom:24px}.briefing-comparison-head p{margin:6px 0 0}
 .briefing-recommendation{margin:0 0 24px;line-height:1.6}.briefing-recommendation>b,.briefing-option-fit>b,.briefing-tradeoffs p>b{display:block;margin-bottom:4px}
@@ -814,7 +814,7 @@ function statusChips(p) {
 async function loadProjects() {
   try {
     const d = await api("/api/projects");
-    S.projects = d.projects; S.claude = d.claude; S.platform = d.platform;
+    S.projects = d.projects; S.claude = d.claude; S.platform = d.platform; S.earlyStagePilot = d.early_stage_pilot === true;
     renderList(); pollJobs();
     if (!S.sel && S.projects.length && !S.newOpen && !S.grid && !S.work) select(S.projects[0].name);
     if (S.grid) showGrid();
@@ -876,6 +876,7 @@ function statusPill(p) {
 }
 function projectContext(d) {
   if ((d.running || []).length) return {kind:"info", label:"Work in progress", text:"Work is still running. The model, checks and files may change as it finishes."};
+  if (d.early_stage && !d.early_stage.detail_unlocked) return {kind:"warn", label:"Early evidence pending", text:(d.early_stage.problems || []).join(" ")};
   if (d.stale) return {kind:"warn", label:"Build out of date", text:"This design changed after the last build. Its saved checks and files describe the earlier version; rebuild before relying on them."};
   if (!d.built) return {kind:"", label:"Not built yet", text:"Build this design to create its model, run checks and prepare the print files."};
   if (!d.ok) return {kind:"bad", label:d.stubs ? "Design incomplete" : d.problems ? `${d.problems} problem${d.problems === 1 ? "" : "s"} to review` : "Checks need attention", text:d.stubs ? "Some parts are still placeholders. Review the reported problems before preparing this design to make." : `${d.problems || "There are"} reported problem${d.problems === 1 ? "" : "s"}. Review what failed and why before making this design.`};
@@ -884,6 +885,7 @@ function projectContext(d) {
 }
 function renderProject() {
   const d = S.detail; if (!d) return;
+  const locked = d.early_stage && !d.early_stage.detail_unlocked;
   const context = projectContext(d), focused = document.activeElement.id, tabScroll = $("#tabs")?.scrollLeft || 0;
   const plates = d.files.some(f => f.startsWith("out/plates/") && f.endsWith(".3mf"));
   const tabs = [["model","3D model"],["tune","Tune"],["results","Checks"],["files","Files & guides"],["history","History"]];
@@ -907,18 +909,18 @@ function renderProject() {
       ${d.use_story ? `<p class="note story">Designed for: ${esc(d.use_story.who || "")}${(d.use_story.where || []).length ? ", " + esc(d.use_story.where.join(", ")) : ""}${d.use_story.how_often ? ", " + esc(d.use_story.how_often) : ""}${(d.use_story.hazards || []).length ? ` · checked against: ${esc(d.use_story.hazards.join(", "))}` : ""}${(d.use_story.accepted_failures || []).map(a => `<br>Accepted: ${esc(a.hazard)}: ${esc(a.consequence)}`).join("")}</p>` : ""}
       <div class="actions">
         ${d.built ? `<button class="${!d.ok && !d.stale && !(d.running || []).length ? "primary" : ""}" onclick="setTab('results');$('#project-tab-results').focus()">${d.stale ? "Review last build’s checks" : "Review checks"}</button>` : ""}
-        <span class="project-build-group" role="group" aria-label="Build and options"><button id="project-build" class="${!d.built || d.stale ? "primary" : ""}" onclick="runMode('kit')" title="Every check, then print plates, shopping list, assembly guide and the 3D viewer">Build kit${modeEst(d, "kit")}</button>
+        ${locked ? '<button class="primary" onclick="openEdit(&quot;&quot;, {})">Prepare early evidence</button><button onclick="run(&quot;check&quot;)">Run rough checks</button>' : `<span class="project-build-group" role="group" aria-label="Build and options"><button id="project-build" class="${!d.built || d.stale ? "primary" : ""}" onclick="runMode('kit')" title="Every check, then print plates, shopping list, assembly guide and the 3D viewer">Build kit${modeEst(d, "kit")}</button>
         <span class="more"><button onclick="toggleMenu(event)" aria-haspopup="true" title="Run only as deep as you need">Depth ▾</button>
           <div class="menu modes" id="modemenu">
             ${(d.modes || []).filter(m => m.mode !== "ship").map(m => `<button onclick="runMode('${m.mode}')"><b>${esc(m.label)}</b>${m.estimate ? ` <small>${about(m.estimate)}</small>` : ""}<span class="sub">${esc(m.gives)}</span><span class="sub cost">${esc(m.cost)}</span></button>`).join("")}
             <hr>
             <button onclick="askShip()"><b>📦 Ship it…</b><span class="sub">${esc(((d.modes || []).find(m => m.mode === "ship") || {}).gives || "")}</span></button>
           </div></span></span>
-        <button onclick="openEdit('', {})" title="Describe a change to this design">Change something</button>
+        <button onclick="openEdit('', {})" title="Describe a change to this design">Change something</button>`}
         <span class="more"><button onclick="toggleMenu(event)" aria-haspopup="true">More ▾</button>
           <div class="menu" id="moremenu">
-        ${d.can_optimise ? `<button onclick="run('optimise')" title="Search the params project.yaml lists under optimise: for a lighter design that still passes every check; writes OPTIMISE.md (runs on this computer, no Claude usage)">⚖ Optimise</button>` : ""}
-        ${d.last_mode && !["kit", "ship"].includes(d.last_mode) ? `<button class="upgrade" onclick="runMode('kit')" title="Runs only what the ${esc(modeLabel(d, d.last_mode))} run did not: built parts and solved load cases are reused">⬆ Upgrade to Build kit</button>` : ""}
+        ${!locked && d.can_optimise ? `<button onclick="run('optimise')" title="Search the params project.yaml lists under optimise: for a lighter design that still passes every check; writes OPTIMISE.md (runs on this computer, no Claude usage)">⚖ Optimise</button>` : ""}
+        ${!locked && d.last_mode && !["kit", "ship"].includes(d.last_mode) ? `<button class="upgrade" onclick="runMode('kit')" title="Runs only what the ${esc(modeLabel(d, d.last_mode))} run did not: built parts and solved load cases are reused">⬆ Upgrade to Build kit</button>` : ""}
 
             <button onclick="run('check')">✓ Check everything <span class="sub">no files${e.check ? " · " + about(e.check) : ""}</span></button>
             <button onclick="run('quick')">⚡ Quick check <span class="sub">no motion or strength</span></button>
@@ -935,7 +937,7 @@ function renderProject() {
 
       </div>
     </div>
-    ${S.settings.autofix ? '<p class="note" style="margin:0 16px 10px">Auto-fix is on: a failed build can use your Claude Code plan and change this design. Turn it off under More.</p>' : ''}
+    ${!locked && S.settings.autofix ? '<p class="note" style="margin:0 16px 10px">Auto-fix is on: a failed build can use your Claude Code plan and change this design. Turn it off under More.</p>' : ''}
     <div class="tabs" id="tabs" role="tablist" aria-label="Project views" onkeydown="projectTabKey(event)">${tabs.map(([k, l]) => `<button class="tab" id="project-tab-${k}" role="tab" aria-controls="tabbody" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join("")}</div>
     <div class="body" id="tabbody" role="tabpanel" tabindex="0"></div></section>`;
   updateProjectBrief(); setTab(S.tab);
@@ -980,6 +982,9 @@ function projectTabKey(e) {
 }
 
 function notBuilt(what) {
+  const staged = S.detail?.early_stage;
+  if (staged && !staged.detail_unlocked)
+    return `<div class="card empty"><b>Early evidence pending</b><p>${esc(staged.problems.join(" "))}</p></div>`;
   return `<div class="card empty"><b>Not built yet</b>${what}<br><br><button class="primary" onclick="run('build')">⚙ Build now</button>
     <p class="note">A build runs every check and writes the 3D viewer, print plates, BOM and assembly guide (a few minutes).</p></div>`;
 }
@@ -2264,7 +2269,7 @@ function burst() {
 const EXAMPLES = ["a wall mount for my DJI Osmo Pocket 3 with a 1/4-20 screw", "a 2-axis pan-tilt for a phone, SG90 servos",
   "a parametric project box for an Arduino Uno with a snap lid", "a 3\" cinewhoop frame for 1404 motors", "a gripper that picks up a 60 mm ball with one MG996R"];
 function briefValues() {
-  return Object.fromEntries([...document.querySelectorAll('#new-request input, #new-request select, #new-request textarea')].filter(el => el.id !== "quote-answers").map(el => [el.id, el.value]));
+  return Object.fromEntries([...document.querySelectorAll('#new-request input, #new-request select, #new-request textarea')].filter(el => !["quote-answers","nlearning"].includes(el.id)).map(el => [el.id, el.value]));
 }
 function saveBriefDraft() {
   if (!$("#ndesc")) return;
@@ -2327,7 +2332,9 @@ function showNew() {
             <label>Project name<input id="nname" placeholder="desk_arm" oninput="this.dataset.touched=1" aria-describedby="briefing-name-help"></label>
             <p class="note" id="briefing-name-help">Used for the project folder. Suggested from your description; you can change it.</p>
           </details>
-          <div class="briefing-actions"><button class="primary" id="nquote" onclick="startQuote()" disabled>Compare design options</button>
+          <div class="briefing-actions">
+            ${S.earlyStagePilot ? '<label><input id="nlearning" type="checkbox" onchange="syncPilotStart()"> Start with a rough project (pilot)</label><p class="note">Save this brief and prepare early evidence before detail work.</p>' : ""}
+            <button class="primary" id="nquote" onclick="startQuote()" disabled>Compare design options</button>
             <p class="note" id="briefing-next">Research first. Choose a direction before the design starts.</p>
             <button id="nstart" onclick="startNew()" disabled>Skip comparison & start designing</button></div>
         </aside>
@@ -2338,6 +2345,7 @@ function showNew() {
   if (draft?.touched) $("#nname").dataset.touched = 1;
   setRequestKind();
   for (const event of ["input", "change"]) $("#new-request").addEventListener(event, e => {
+    if (e.target.id === "nlearning") return;
     if (!e.target.closest("#quote")) invalidateQuote();
     saveBriefDraft();
   });
@@ -2459,8 +2467,15 @@ async function startNew(opt) {
   if (q && !$("#ndesc").value.trim()) $("#ndesc").value = desc;
   if (q && !slugName($("#nname").value) && S.quoteName) $("#nname").value = S.quoteName;
   const r = await fetch("/api/new", {method: "POST", headers: {"Content-Type": "application/json"},
-                                     body: JSON.stringify({name: ($("#nname").value = slugName($("#nname").value)), description: desc, intake: intake(), option, option_index: typeof opt === "number" ? opt : null})});
+                                     body: JSON.stringify({name: ($("#nname").value = slugName($("#nname").value)), description: desc, intake: intake(), option, option_index: typeof opt === "number" ? opt : null,
+                                                           early_stage_pilot: $("#nlearning")?.checked === true})});
   const j = await r.json().catch(() => ({error: "bad response"}));
+  if (r.ok && j.project) {
+    await loadProjects();
+    await select(j.project);
+    toast("Rough project created", "Use Prepare early evidence or run rough checks from the project.", "ok");
+    return;
+  }
   if (r.ok && j.job) { watch(j.job); toast("Design started", "Claude Code is researching. Watch it work in the panel.", "ok"); return; }
   if (j.setup) { showReady({ok: false, code: j.setup, why: j.error}); return; }
   toast("Couldn't start", j.error || r.statusText, "bad");
@@ -2475,12 +2490,21 @@ function readyCard(st) {
   return `<div class="banner warn" id="readycard"><b>Claude Code needs a one-time fix before designs can run.</b><br>${esc(st.why)}<br>${SETUP_TEXT[st.code] || ""}
     <div class="row" style="margin-top:10px"><button class="primary" onclick="setupClaude()">Set up Claude Code</button><button onclick="checkReady()">Check again</button></div></div>`;
 }
+function syncPilotStart() {
+  const start = $("#nstart");
+  if (!start) return;
+  const pilot = $("#nlearning")?.checked === true;
+  start.disabled = !pilot && !S.designReady;
+  start.textContent = pilot ? "Create rough project from this brief" : "Skip comparison & start designing";
+}
 function showReady(st) {
   const el = $("#ready"); if (!el) return;
   const checked = new Date();
   el.innerHTML = st.ok ? `<details class="ready-status"><summary>Design assistant is ready</summary><div class="ready-detail">Claude Code is installed, trusts this folder and is signed in.<time datetime="${checked.toISOString()}">Checked ${esc(checked.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}))}</time><button onclick="checkReady()">Check again</button></div></details>`
     : st.code === "usage" ? `<div class="banner warn">⏸ ${esc(st.why)}</div>` : readyCard(st);
-  for (const id of ["#nstart", "#nquote"]) { const b = $(id); if (b) b.disabled = !st.ok; }
+  S.designReady = st.ok;
+  const quote = $("#nquote"); if (quote) quote.disabled = !st.ok;
+  syncPilotStart();
 }
 async function checkReady() { const el = $("#ready"); if (el) el.innerHTML = `<div class="ready-loading" role="status">Checking design assistant…</div>`;
   try { showReady(await api("/api/claude")); } catch (e) { showReady({ok: false, code: "auth", why: e.message}); } }
@@ -2842,9 +2866,15 @@ async function postJson(path, body) {
 function openEdit(text, ctx) {
   const d = S.detail; if (!d) return;
   S.editTitle = ctx.title || "";
+  const staged = d.early_stage;
   modal(`<h2>${ctx.title ? "Do it: " + esc(ctx.title) : "Change something"}</h2>
-    <p class="note">Claude Code makes this change to <b>${esc(d.title)}</b>, runs every check until it passes, rebuilds, gets an independent design review, then saves and pushes it.
-      Watch it work in the panel; the History tab keeps the version before, so you can compare or go back.</p>
+    ${staged ? `<label for="edstage">Stage</label><select id="edstage">
+      <option value="rough">Prepare early evidence</option>
+      <option value="detail" ${staged.detail_unlocked ? "selected" : "disabled"}>Detail work</option>
+    </select>
+    <p class="note">${staged.detail_unlocked ? "Current early evidence allows detail work." : esc(staged.problems.join(" "))}</p>`
+    : `<p class="note">Claude Code makes this change to <b>${esc(d.title)}</b>, runs every check until it passes, rebuilds, gets an independent design review, then saves and pushes it.
+      Watch it work in the panel; the History tab keeps the version before, so you can compare or go back.</p>`}
     <label for="edtxt">What to change${ctx.part ? ` (clicked: ${esc(ctx.part)})` : ""}</label>
     <textarea id="edtxt" placeholder="e.g. make the arm 20 mm longer and keep it under 30 % of its allowed stress">${esc(text)}</textarea>
     <div id="edready" style="margin-top:10px"></div>
@@ -2853,9 +2883,10 @@ function openEdit(text, ctx) {
 async function startEdit() {
   const t = $("#edtxt").value.trim(); if (!t) return $("#edtxt").focus();
   $("#edgo").disabled = true;
-  let [r, j] = await postJson("/api/edit", {project: S.sel, request: t, title: S.editTitle}).catch(e => [{ok: false}, {error: e.message}]);
+  const change = {project: S.sel, request: t, title: S.editTitle, early_phase: $("#edstage")?.value || null};
+  let [r, j] = await postJson("/api/edit", change).catch(e => [{ok: false}, {error: e.message}]);
   if (j.claimed && confirm(j.error))
-    [r, j] = await postJson("/api/edit", {project: S.sel, request: t, title: S.editTitle, override: true}).catch(e => [{ok: false}, {error: e.message}]);
+    [r, j] = await postJson("/api/edit", {...change, override: true}).catch(e => [{ok: false}, {error: e.message}]);
   else if (j.claimed) { $("#edgo").disabled = false; return; }
   if (r.ok && j.job) { closeModal(); watch(j.job); toast("Change started", "Claude Code is on it. Watch it work in the panel.", "ok"); return; }
   $("#edgo").disabled = false;
@@ -2881,7 +2912,7 @@ async function doDuplicate() {
     closeModal(); await loadProjects(); await select(r.name);
     if (r.job) { watch(r.job); toast("Copied, change started", `projects/${r.name}: Claude Code is making the change.`, "ok"); }
     else if (r.error) toast("Copied", r.error, "bad");
-    else toast("Copied", `projects/${r.name} is ready. Build it to get its 3D model and files.`, "ok");
+    else toast("Copied", r.notice || `projects/${r.name} is ready. Build it to get its 3D model and files.`, "ok");
   } catch (e) { $("#dgo").disabled = false; toast("Not copied", e.message, "bad"); }
 }
 

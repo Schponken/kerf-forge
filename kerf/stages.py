@@ -59,7 +59,10 @@ def status(proj, report=None) -> dict:
     for req in reqs:
         if req.get("check") in requirements.STRENGTH_CHECKS:
             structural.update(i for i in proj.printed if any(v == i or isinstance(v, list) and i in v for v in req.values()))
-    moving = {j.get("name", j["child"].split(".")[0]) for j in proj.data.get("assembly", {}).get("joints", [])
+    assembly = proj.data.get("assembly")
+    if not isinstance(assembly, dict):
+        assembly = {}
+    moving = {j.get("name", j["child"].split(".")[0]) for j in assembly.get("joints", [])
               if j.get("range", [0, 0])[1] > j.get("range", [0, 0])[0]}
     powered = any(any(k in str(it.spec.get("catalog", "")) for k in ("servos.", "motors", "steppers", "boards."))
                   for it in proj.items.values())
@@ -95,6 +98,9 @@ def status(proj, report=None) -> dict:
         isinstance(rough.get("summary"), str) and bool(rough["summary"].strip()))
     problems = [f"stage gate {g['id']}: current evidence required before detail/export" for g in gates
                 if g["applicable"] and not g["passed"]]
+    root = assembly.get("root")
+    if not isinstance(root, str) or not root.strip() or root not in proj.items:
+        problems.append("Choose a declared item as the rough assembly root before detail work.")
     if config.get("version") != 1:
         problems.append("stage gates: invalid creation marker")
     return {"enabled": True, "detail_unlocked": not problems, "gates": gates, "problems": problems}

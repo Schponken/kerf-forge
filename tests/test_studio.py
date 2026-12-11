@@ -505,6 +505,7 @@ def test_failed_build_starts_a_fix_job_once_per_design_state(monkeypatch):
     monkeypatch.setattr(studio, "claude_bin", lambda: "/usr/bin/claude")
     monkeypatch.setattr(studio, "settings", lambda: {"notify": False, "sound": False, "autofix": True})
     monkeypatch.setattr(studio, "AUTOFIXED", {})
+    monkeypatch.setattr(studio, "budget_stop", lambda: "")
     monkeypatch.setattr(studio, "_worked_on", lambda name: False)   # independent of the live claims in claims/
     started = []
     monkeypatch.setattr(studio, "fix_job", lambda name: started.append(name) or NS(id="j"))
@@ -513,6 +514,11 @@ def test_failed_build_starts_a_fix_job_once_per_design_state(monkeypatch):
     for n in ("good", "wip", "bad", "bad"):
         studio.auto_fix(job(n))
     assert started == ["bad"]                                  # passed / mid-design: none; the same failure: only once
+    reports["bad"]["fingerprint"] = "fresh-failure"
+    with monkeypatch.context() as limits:
+        limits.setattr(studio, "budget_stop", lambda: "test stop")
+        assert studio.auto_fix(job("bad")) is None
+    assert started == ["bad"]
     studio.auto_fix(job("bad", kind="edit"))                   # a change request's own build is not re-fixed
     reports["bad"]["fingerprint"] = "f3"                       # the design changed and failed again: one more try
     studio.auto_fix(job("bad"))

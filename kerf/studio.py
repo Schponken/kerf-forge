@@ -34,11 +34,12 @@ import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, unquote, urlparse
 
 import yaml
 
-from . import agent
+from . import agent, stages
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECTS = ROOT / "projects"
@@ -266,6 +267,9 @@ def fixable(name: str) -> tuple[bool, str]:
     rep = _report(PROJECTS / name)
     if not rep or rep.get("ok"):
         return False, "the last build passed" if rep else "not built yet"
+    staged = early_stage_status(name)
+    if staged and not staged["detail_unlocked"]:
+        return False, "early evidence is pending; use a rough edit or run the project checks first"
     if rep.get("stubs"):
         return False, "it is still being designed (placeholder parts): the designing session finishes it"
     if any(j.kind == "fix" and j.project == name and j.state == "running" for j in JOBS.values()):
@@ -310,7 +314,10 @@ def fix_job(name: str) -> Job:
               f"renders, get a design-reviewer pass, append a dated STATUS.md entry, commit and push. Before editing, run "
               f"`.venv/bin/python tools/claims.py list`: if another session holds this project's claim and pushed in the last "
               f"90 minutes, stop and say so instead of editing its files. Do not start other PLAN work.")
-    return agent_job("fix", name, prompt, f"Fix {name}: {len(probs)} problem(s)", env={"KERF_STUDIO_JOB": name})
+    env = {"KERF_STUDIO_JOB": name}
+    if (PROJECTS / name / stages.MARKER).is_file():
+        env["KERF_STUDIO_EARLY_PHASE"] = "detail"
+    return agent_job("fix", name, prompt, f"Fix {name}: {len(probs)} problem(s)", env=env)
 
 
 def auto_fix(job) -> Job | None:
@@ -529,6 +536,13 @@ def start_job(*a, **k) -> Job:
             cmd[-1] = cmd[-1] + CUTOFF_NOTE
     with JOB_LOCK:
         require_idle(project)
+        if kind in ("edit", "fix"):
+            phase = (k.get("env") or {}).get("KERF_STUDIO_EARLY_PHASE")
+            if phase == "rough":
+                if early_stage_status(project) is None:
+                    raise ValueError("The rough project enrollment is missing.")
+            else:
+                require_detail_stage(project, required=phase == "detail")
         if prepare:
             prepare()
         if (k.get("env") or {}).get("KERF_STUDIO_JOB"):   # steering from "How Kerf decided" belongs to one job
@@ -556,6 +570,8 @@ def resume_job(jid: str, auto: bool = False) -> Job:
         USAGE["until"] = 0.0                       # the person (or the reset timer) says usage is back: let it try
         msg = ("You were cut off by the Claude usage limit. Continue exactly where you left off: look at `git status`, the last "
                "commits and STATUS.md, finish the task you were given, then check, commit and push.")
+        if (old.env or {}).get("KERF_STUDIO_EARLY_PHASE") == "rough":
+            msg += " Continue only the rough design and evidence work."
         if getattr(old, "agent", "claude") == "claude" and usage_blocked() and agent.can_take_over():
             j = codex_takeover(old)              # Claude still out: Codex continues the same task from git
         else:
@@ -595,6 +611,8 @@ def codex_takeover(old) -> Job:
         msg = (f"Claude Code was working on this Kerf Studio task and ran out of usage: \"{old.label}\" (projects/{old.project}). "
                f"Take over and finish it. Look at `git status`, `git log --oneline -15`, the newest STATUS.md entries, "
                f"`.venv/bin/python tools/claims.py list` and the project's DESIGN.md first; keep Claude's work and continue from it.")
+        if (old.env or {}).get("KERF_STUDIO_EARLY_PHASE") == "rough":
+            msg += " Scope is rough design and its evidence. Leave detail, exports and independent review for later."
         request = getattr(old, "request", None)
         if request:
             msg += f"\nThe original request: {request}"
@@ -723,6 +741,31 @@ def _worked_on(name: str) -> bool:
         return False
 
 
+def early_stage_status(name: str) -> dict | None:
+    directory = PROJECTS / name
+    marker = directory / stages.MARKER
+    if not (marker.exists() or marker.is_symlink()):
+        return None
+    from . import project, sources
+
+    try:
+        safe = sources.inside(PROJECTS, name)
+        for path in (stages.MARKER, "project.yaml", "out/report.json", "rough_review.json"):
+            sources.inside(safe, path)
+        return stages.status(project.load(str(safe)))
+    except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError):
+        return {"enabled": True, "detail_unlocked": False, "gates": [],
+                "problems": ["Early design evidence is unavailable or invalid. Check the rough project files."]}
+
+
+def require_detail_stage(name: str, *, required: bool = False):
+    staged = early_stage_status(name)
+    if staged is None and required:
+        raise ValueError("The early project enrollment is missing.")
+    if staged and not staged["detail_unlocked"]:
+        raise ValueError(" ".join(staged["problems"]))
+
+
 def detail(name: str) -> dict:
     d = PROJECTS / name
     data = _read_yaml(name)
@@ -761,7 +804,7 @@ def detail(name: str) -> dict:
     renders = sorted(str(p.relative_to(d)) for p in (out / "renders").glob("*.png")) if (out / "renders").exists() else []
     trial = TRIALS / name
     trial_rep = _report(trial) if (trial / "out" / "viewer.html").exists() else None
-    return {**summary(name), "params": params, "files": files, "docs": docs, "renders": renders[:40],
+    return {**summary(name), "early_stage": early_stage_status(name), "params": params, "files": files, "docs": docs, "renders": renders[:40],
             "report": {k: rep.get(k) for k in ("ok", "problems", "warnings", "maker_notes", "mass", "requirements", "bom", "seconds", "fingerprint", "stubs")} if rep else None,
             "viewer": "out/viewer.html" if (out / "viewer.html").exists() else None,
             "history": history(name),
@@ -1160,7 +1203,11 @@ def brief(description: str, intake: dict | None = None, option: dict | None = No
     return "\n".join(L)
 
 
-def _check_new(name: str, description: str):
+def early_stage_pilot() -> bool:
+    return os.environ.get("KERF_STUDIO_EARLY_GATES") == "1"
+
+
+def _check_new(name: str, description: str, *, needs_agent: bool = True):
     name = slug(name)
     if not NAME_RE.match(name):
         raise ValueError("name: lowercase letters, digits and _ (2-41 chars), starting with a letter")
@@ -1168,13 +1215,16 @@ def _check_new(name: str, description: str):
         raise ValueError(f"projects/{name} already exists")
     if not description.strip():
         raise ValueError("describe what to design")
-    ready = claude_ready()
-    if not ready["ok"]:
-        raise ClaudeNotReady(ready)
+    if needs_agent:
+        ready = claude_ready()
+        if not ready["ok"]:
+            raise ClaudeNotReady(ready)
 
 
 def new_design(name: str, description: str, intake: dict | None = None, option: dict | None = None,
-               option_index: int | None = None) -> Job:
+               option_index: int | None = None, *, pilot: bool = False) -> Job | Path:
+    if pilot and not early_stage_pilot():
+        raise ValueError("The staged design pilot is disabled")
     name = slug(name)
     intake = _intake(intake)
     if intake.get("request_kind") == "scenario" and option_index is None:
@@ -1195,13 +1245,35 @@ def new_design(name: str, description: str, intake: dict | None = None, option: 
         option = q["options"][option_index]
     if option and option.get("route") == "buy":
         raise ValueError("this is a buy-only option: follow its sources and next steps; no design is needed")
-    _check_new(name, description)
+    _check_new(name, description, needs_agent=not pilot)
+    if pilot:
+        return create_rough_project(name, brief(description, intake, option))
     prompt = (f"/kerf {brief(description, intake, option)}\n\nProject folder name: projects/{name}. Spencer started this from "
               f"Kerf Studio and is not watching the terminal: work autonomously to a finished, built and reviewed project.")
     j = agent_job("design", name, prompt, f"New design: {description.strip()[:60]}", env={"KERF_STUDIO_JOB": name})
     if j is not None:
         j.request = description.strip()          # the whole request, for "How Kerf decided" (the label is cut at 60)
     return j
+
+
+def create_rough_project(name: str, saved_brief: str) -> Path:
+    from . import sources
+
+    target = sources.inside(PROJECTS, name)
+    with JOB_LOCK:
+        require_idle(name)
+        PROJECTS.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix=".rough-", dir=PROJECTS) as scratch:
+            staged = Path(scratch) / "design"
+            sources.write_starter(staged, name.replace("_", " ").title())
+            (staged / "DESIGN.md").write_text(f"# Rough design brief\n\n{saved_brief}\n", encoding="utf-8")
+            target.mkdir()
+            try:
+                staged.rename(target)
+            except OSError:
+                target.rmdir()
+                raise
+    return target
 
 
 def quote(name: str, description: str, intake: dict | None = None) -> Job:
@@ -1354,13 +1426,19 @@ def notify_job(job) -> bool:
 
 
 # ---------------------------------------------------------------- change something (Claude Code edit job)
-def edit_job(name: str, request: str, title: str = "") -> Job:
+def edit_job(name: str, request: str, title: str = "", *, early_phase: str | None = None) -> Job:
     """A change to one project, done by Claude Code in the repo: make it, check, build, review, commit and push. The job
     is scoped: KERF_STUDIO_JOB tells the stop gate to judge it on this project, not on every open PLAN item."""
     if name not in project_names():
         raise ValueError("no such project")
     if not request.strip():
         raise ValueError("describe the change")
+    if early_phase not in (None, "rough", "detail"):
+        raise ValueError("Choose rough evidence work or detail work")
+    if early_phase == "rough" and early_stage_status(name) is None:
+        raise ValueError("Rough evidence work is available on enrolled projects")
+    if early_phase != "rough":
+        require_detail_stage(name)
     ready = claude_ready()
     if not ready["ok"]:
         raise ClaudeNotReady(ready)
@@ -1369,12 +1447,21 @@ def edit_job(name: str, request: str, title: str = "") -> Job:
               f"`.venv/bin/kerf check {name}` until it passes, `.venv/bin/kerf build {name}`, read the renders, get a "
               f"design-reviewer pass, append a dated STATUS.md entry, commit and push. Do not start other PLAN work. "
               f"If the change can't be made without breaking a check, say why and leave the design as it was.")
-    label = f"Change {name}: {(title or request).strip().splitlines()[0][:60]}"
-    return agent_job("edit", name, prompt, label, env={"KERF_STUDIO_JOB": name})
+    env = {"KERF_STUDIO_JOB": name}
+    if (PROJECTS / name / stages.MARKER).is_file():
+        env["KERF_STUDIO_EARLY_PHASE"] = "detail"
+    if early_phase == "rough":
+        env["KERF_STUDIO_EARLY_PHASE"] = "rough"
+        prompt = (f"{request.strip()}\n\nKerf Studio rough-stage work for projects/{name}. Use the saved DESIGN.md brief. "
+                  f"Prepare the rough contract and block-layout evidence and run `.venv/bin/kerf check {name}`. "
+                  "Preserve the stage marker and existing engineering requirements. Leave attributed independent rough-review "
+                  "evidence to the reviewer. Save the rough work and report which early checks need evidence before detail.")
+    label = f"{'Rough work on' if early_phase == 'rough' else 'Change'} {name}: {(title or request).strip().splitlines()[0][:60]}"
+    return agent_job("edit", name, prompt, label, env=env)
 
 
 # ---------------------------------------------------------------- duplicate / remix
-COPY_SKIP = ("out", "__pycache__", "review.json", ".pytest_cache")
+COPY_SKIP = ("out", "__pycache__", "review.json", "rough_review.json", stages.MARKER, ".pytest_cache")
 
 
 def duplicate(src: str, name: str, title: str = "") -> Path:
@@ -1382,7 +1469,6 @@ def duplicate(src: str, name: str, title: str = "") -> Path:
     files and the review stay behind (a copy is a new design: it is built and reviewed on its own)."""
     if src not in project_names():
         raise ValueError("no such project")
-    name = slug(name)
     if not NAME_RE.match(name):
         raise ValueError("name: lowercase letters, digits and _ (2-41 chars), starting with a letter")
     dst = PROJECTS / name
@@ -1400,6 +1486,13 @@ def duplicate(src: str, name: str, title: str = "") -> Path:
         shutil.rmtree(dst)
         raise ValueError("could not set the copy's name in project.yaml")
     y.write_text(new, encoding="utf-8")
+    source_marker = PROJECTS / src / stages.MARKER
+    if source_marker.exists() or source_marker.is_symlink():
+        try:
+            stages.initialize(dst)
+        except OSError:
+            shutil.rmtree(dst)
+            raise
     return dst
 
 
@@ -1858,7 +1951,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"workspaces": practice_projects.workspaces(ROOT)})
             if parts == ["api", "projects"]:
                 return self._json({"projects": [summary(n) for n in project_names()], "claude": bool(claude_bin()), "codex": bool(agent.codex_bin()),
-                                   "agent": agent.mode(),
+                                   "agent": agent.mode(), "early_stage_pilot": early_stage_pilot(),
                                    "platform": platform.system()})
             if parts[:2] == ["api", "project"] and len(parts) == 3:
                 if parts[2] not in project_names():
@@ -2015,9 +2108,11 @@ class Handler(BaseHTTPRequestHandler):
                         j = quote(body.get("name", ""), body.get("description", ""), body.get("intake"))
                     else:
                         j = new_design(body.get("name", ""), body.get("description", ""), body.get("intake"),
-                                       body.get("option"), body.get("option_index"))
+                                       body.get("option"), body.get("option_index"), pilot=body.get("early_stage_pilot") is True)
                 except ClaudeNotReady as e:
                     return self._json({"error": str(e), "setup": e.ready["code"]}, 409)
+                if isinstance(j, Path):
+                    return self._json({"project": j.name, "stage": "rough"})
                 return self._json({"job": j.id})
             if u.path == "/api/inventory":
                 return self._json({"items": save_inventory(body.get("items") or {})})
@@ -2115,14 +2210,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"changed": restore(name, str(body.get("stamp", "")))})
             if u.path == "/api/edit":
                 try:
-                    j = edit_job(name, str(body.get("request", "")), str(body.get("title", "")))
+                    j = edit_job(name, str(body.get("request", "")), str(body.get("title", "")),
+                                 early_phase=body.get("early_phase"))
                 except ClaudeNotReady as e:
                     return self._json({"error": str(e), "setup": e.ready["code"]}, 409)
                 return self._json({"job": j.id})
             if u.path == "/api/duplicate":
-                dst = duplicate(name, str(body.get("name", "")), str(body.get("title", "")))
+                dst = duplicate(name, slug(body.get("name", "")), str(body.get("title", "")))
                 out = {"name": dst.name}
                 if str(body.get("change", "")).strip():
+                    staged = early_stage_status(dst.name)
+                    if staged and not staged["detail_unlocked"]:
+                        out["notice"] = "Copy created. Prepare its early evidence in Change something before starting detail work."
+                        return self._json(out)
                     try:
                         out["job"] = edit_job(dst.name, str(body["change"]), str(body.get("change", ""))[:60]).id
                     except ClaudeNotReady as e:
