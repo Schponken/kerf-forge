@@ -495,6 +495,14 @@ def busy() -> bool:
     return any(j.state == "running" for j in JOBS.values())
 
 
+def learning_runtime_status() -> dict:
+    from . import learning_runtime
+
+    with JOB_LOCK:
+        user_job_active = busy()
+    return learning_runtime.status(ROOT, user_job_active=user_job_active)
+
+
 def require_idle(project: str):
     for current in JOBS.values():
         if current.state == "running" and (project == "*" or current.project in (project, "*")):
@@ -1843,6 +1851,8 @@ class Handler(BaseHTTPRequestHandler):
             if parts == ["api", "scorecards"]:
                 from . import scorecards
                 return self._json(scorecards.read(ROOT))
+            if parts == ["api", "learning-runtime"]:
+                return self._json(learning_runtime_status())
             if parts == ["api", "practice"]:
                 from . import practice_projects
                 return self._json({"workspaces": practice_projects.workspaces(ROOT)})
@@ -1978,6 +1988,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             return self._err("bad json")
         try:
+            if u.path == "/api/learning-runtime":
+                if self.headers.get_content_type() != "application/json":
+                    return self._err("JSON learning settings are required")
+                from . import learning_runtime
+                learning_runtime.save(ROOT, body)
+                return self._json(learning_runtime_status())
             if u.path == "/api/practice/accept":
                 if self.headers.get_content_type() != "application/json" or not isinstance(body, dict):
                     return self._err("A JSON workspace selection is required")

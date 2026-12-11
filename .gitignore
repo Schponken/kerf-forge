@@ -47,3 +47,6 @@ docs/usability/**/*.webp
 /practice/workspaces/
 /practice/pick-strategy.json
 /practice/.pick-strategy-*
+/practice/learning-runtime.json
+/practice/.learning-runtime-*
+/practice/learning-usage.json

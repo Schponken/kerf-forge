@@ -448,6 +448,7 @@ def main(argv=None) -> int:
         command = trial_cmd.add_parser(action)
         command.add_argument(first, type=Path)
         command.add_argument(second, type=Path)
+    learn_sub.add_parser("runtime", help="Show the local overnight eligibility controls")
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -520,6 +521,9 @@ def main(argv=None) -> int:
                     result = pick_trials.cancel(ROOT)
                 else:
                     result = practice.read_strategy(ROOT)
+            elif a.learn_cmd == "runtime":
+                from . import learning_runtime
+                result = learning_runtime.status(ROOT)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))

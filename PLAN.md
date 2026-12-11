@@ -283,6 +283,9 @@ Each tool is adopted only where it beats what Kerf already does; the reason goes
   - [ ] Collect real comparable runs across scenarios and connect trial evidence to wider Learning Mode operation. Use the existing reviewed module library for reusable assemblies.
 - [ ] Learning Mode phase 8, the switch (Codex OK): Studio corner switch (budget in tokens / runs per week, overnight 1-7 am ET, steps aside when other Kerf jobs run, what it's doing now, weekly report card whose claims match the diary, undo, off); `kerf learn run` is the local runner Studio starts, using kerf/agent.py (Claude, or Codex when Claude's usage is out); fences enforced in code: never edits checks / thresholds / catalog values / tests / review.json, no purchases or prints; tests
 
+  - [x] Off-by-default settings and Studio controls for the Eastern overnight window, measured weekly limits and Studio job priority.
+  - [ ] Connect the isolated runner and enforce the launch-time limits and protected-file fences. Complete weekly reporting and undo.
+
 ## Phase 5 — final audit
 - [x] Work source visibility: qualify partial overview counts near the summary and make project shortcuts show all matching work, preserving honest ownership and progress.
 
