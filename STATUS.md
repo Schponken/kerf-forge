@@ -1603,3 +1603,6 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 
 ## 2026-12-11 — Broader practice ideas
 - Added original practice prompts informed by Thingiverse's workshop organization group, FIRST Tech Challenge inspection materials and VEX IQ sizing guidance. The catalog stores prompts and provenance links. Focused practice, workspace and CLI tests passed 16 cases in 1.95 s.
+
+## 2026-12-11 — ExtrudoAI resource review
+- Reviewed ExtrudoAI’s platform requirements and recorded the decision to defer adoption in AGENTS.md. Revisit if a deliverable requires native SOLIDWORKS or a reproduced geometry defect exposes a gap in Kerf’s per-operation checks.
