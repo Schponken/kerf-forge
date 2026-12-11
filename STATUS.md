@@ -1610,3 +1610,7 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 ## 2026-12-11 — Private Learning Mode exam grader
 - `kerf learn exam` explains owner setup. With an explicit private checkout, it reports due status and compares complete submissions with independent expected case outcomes. Aggregate scores use actual completion times and remain comparable only within the same rubric revision.
 - Focused validation from practice catalog checkpoint 9db7200 with the exam changes applied passed 29 tests in 2.15 s, including synthetic grading, false targets, changed rubrics, late evidence, retry/concurrency and private-path isolation. The separate checkout and any execution schedule remain owner prerequisites.
+
+## 2026-12-11 — Compare recorded Learning strategies
+- `kerf learn compare` compares independent diary snapshots with identical declared context and one changed setting. Receipts retain the baseline recommendation after a regression or missing evidence and flag a supported improvement for review. Recorded token, review and late-finding counts remain distinguishable from missing data.
+- Focused strategy, exam, CLI and diary tests on grader base f074547 with the comparison changes applied passed 29 in 4.64 s. Samples are synthetic. The comparison stores only a local receipt and leaves stall detection and worker-side application or rollback for follow-up.

@@ -437,6 +437,9 @@ def main(argv=None) -> int:
     exam = learn_sub.add_parser("exam", help="Check or grade a submission in a separate private exam checkout")
     exam.add_argument("--private-set", metavar="DIRECTORY")
     exam.add_argument("--submission", metavar="FILE", help="JSON path relative to the private exam directory")
+    compare = learn_sub.add_parser("compare", help="Compare one strategy setting using previously recorded trials")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("alternative", type=Path)
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -496,6 +499,9 @@ def main(argv=None) -> int:
             elif a.learn_cmd == "exam":
                 from . import exams
                 result = exams.exam(ROOT, a.private_set, a.submission)
+            elif a.learn_cmd == "compare":
+                from . import strategies
+                result = strategies.compare(ROOT, a.baseline, a.alternative)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))
