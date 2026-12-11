@@ -1628,3 +1628,8 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 - An exclusive local reservation charges one run slot and requires room for the attempt's maximum token usage. Reconciliation records completed, failed or interrupted facts and actual tokens, with a block for unknown measurements or a token overrun.
 - Studio and CLI support opening the meter with measured counts, including confirmed zeros. Unknown earlier usage remains visible and holds eligibility through the partial Eastern week. Existing measured receipts and run facts are preserved.
 - Focused accounting, controls, Studio, practice and strategy tests passed 51 in 7.99 s, with one existing browser-marker warning. The weekly report displays run facts, with no design-outcome attribution from this ledger. Provider execution remains unavailable while hard limits and filesystem boundaries are unproven.
+
+## 2026-12-11 — Off-by-default Studio stage-gate pilot
+- Studio New design creates an enrolled rough scaffold only for the explicitly enabled pilot, preserving intake and accepted quote context. Rough evidence edits remain available while detail jobs check current evidence at launch and resume. Copies of enrolled designs receive fresh enrollment and no inherited rough review.
+- Focused Studio, stage and CLI tests passed 41 in 7.45 s, including actual browser control paths on desktop and phone. One existing browser marker warning remains. The old ordinary auto-fix test expects a start under the shared budget stop and also failed on the untouched base. Locked-project auto-fix was independently verified with a stubbed open budget.
+- Full-batch proof and live rough-only agent lifecycle verification remain pending before wider activation.

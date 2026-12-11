@@ -79,6 +79,8 @@ independent review (design-reviewer subagent) → commit. You get `projects/<nam
 
 See the [private exam workflow](docs/LEARNING_EXAM.md) and [strategy comparisons](docs/LEARNING_STRATEGIES.md) for the input formats.
 
+The [Studio staged design pilot](docs/LEARNING_EARLY_GATES.md) supports rough evidence before detail work.
+
 To keep a practice design, open **Learning** in Studio, choose its workspace, and publish a copy under a new project name. Published copies need their own checks and review.
 
 What to open after a build: `out/viewer.html` (assembly with joint sliders and explode), `out/bom.md` (shopping
