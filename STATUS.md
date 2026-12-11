@@ -1600,3 +1600,6 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 - `kerf learn start <pick-number>` opens an editable workspace under `practice/workspaces/`. Revisit workspaces copy declared design sources into independent versions, with fresh stage markers and no inherited output or passing reviews.
 - Studio Learning publishes the selected workspace under a new project name only after checking the displayed source digest against the copied files. Stale selections and name conflicts leave both the original and the pending workspace available. Checks and review for the published copy remain separate.
 - Focused tests on the picker checkpoint f6c15067 with workspace changes applied passed 65 tests in 8.18 s, with one existing browser-marker warning. Reviewed the 1440px and 390px light/dark fixtures and exercised the two bundled revisit sources in temporary repositories. The visual detector reported existing findings outside the practice controls. No geometry, live jobs, application installation, or full batch.
+
+## 2026-12-11 — Broader practice ideas
+- Added original practice prompts informed by Thingiverse's workshop organization group, FIRST Tech Challenge inspection materials and VEX IQ sizing guidance. The catalog stores prompts and provenance links. Focused practice, workspace and CLI tests passed 16 cases in 1.95 s.

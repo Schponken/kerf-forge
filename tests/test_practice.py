@@ -37,7 +37,7 @@ def test_picks_balance_modes_and_draw_every_fifth_with_wildcard(practice_repo, m
     assert dict(mix) == {"new": 10, "revisit": 10, "drill": 10}
 
 
-def test_picks_expand_coverage_and_flag_similar_families(practice_repo):
+def test_picks_expand_coverage(practice_repo):
     path = practice_repo / "learning/ideas.json"
     ideas = json.loads(path.read_text())
     for _ in range(3):
@@ -49,11 +49,23 @@ def test_picks_expand_coverage_and_flag_similar_families(practice_repo):
     assert pick["coverage"]["labeling"] == 1
     assert sum(pick["coverage"].values()) == 4
 
-    practice.pick(practice_repo)
+def test_warns_when_a_wildcard_repeats_a_recent_family(practice_repo, monkeypatch):
+    ideas = json.loads((practice_repo / "learning/ideas.json").read_text())
+    by_id = {idea["id"]: idea for idea in ideas}
+    history = [by_id[name] for name in ("cord-guide", "bracket-revisit", "fastener-fit-drill", "desk-tray",
+                                      "pan-tilt-revisit", "fastener-fit-drill", "desk-tray", "pan-tilt-revisit",
+                                      "cable-retention-drill")]
+    path = practice_repo / "practice/picks.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(history))
+    monkeypatch.setattr(practice.random, "choice", lambda choices: next(
+        idea for idea in choices if idea["id"] == "cord-guide"
+    ))
+
     pick = practice.pick(practice_repo)
-    assert pick["idea"]["id"] == "cable-retention-drill"
+    assert pick["wildcard"]
     assert pick["warning"] == "Too similar to a recent pick."
-    assert pick["similar_to"] == ["cord-guide"]
+    assert pick["similar_to"] == ["cable-retention-drill"]
 
 
 def test_concurrent_picks_keep_both_suggestions(practice_repo):

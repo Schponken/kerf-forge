@@ -48,5 +48,29 @@
     "family": "cable-retention",
     "prompt": "Define a removable-retention test for an unpowered desktop cord, including how you would judge easy release.",
     "source": "https://www.printables.com/tag/cablemanagement"
+  },
+  {
+    "id": "tool-rack",
+    "mode": "new",
+    "category": "workbench access",
+    "family": "tool-storage",
+    "prompt": "Sketch an original stand for frequently used hand tools. Show how you would check that removing one tool leaves the others easy to reach.",
+    "source": "https://www.thingiverse.com/groups/tool-holders-diy-organization"
+  },
+  {
+    "id": "ftc-inspection-drill",
+    "mode": "drill",
+    "category": "inspection planning",
+    "family": "inspection-checklist",
+    "prompt": "Choose one rule from the current FIRST Tech Challenge inspection section and draft a checklist that records the rule revision, observation and pass criterion.",
+    "source": "https://ftc-resources.firstinspires.org/ftc/game"
+  },
+  {
+    "id": "vex-sizing-drill",
+    "mode": "drill",
+    "category": "envelope measurement",
+    "family": "sizing-gauge",
+    "prompt": "Use the current VEX IQ sizing guidance to plan a repeatable fit check for a classroom robot mockup. Account for measurement uncertainty.",
+    "source": "https://www.vexrobotics.com/iq/competition"
   }
 ]
