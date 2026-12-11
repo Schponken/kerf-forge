@@ -1623,3 +1623,8 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 ## 2026-12-11 — Overnight Learning control layer
 - Studio Learning saves the off-by-default switch and positive weekly run and token limits. Eligibility uses 1:00–7:00 a.m. America/New_York, an Eastern Monday meter boundary and current Studio job priority. The CLI reports unknown job activity outside Studio. Missing and stale measurements remain unknown.
 - Focused Learning controls, Studio, practice, strategy and CLI tests passed 42 in 7.61 s, with one existing browser-marker warning. Verified desktop and mobile against both themes. The local runner, provider accounting, scheduling, weekly report and undo remain separate.
+
+## 2026-12-11 — Learning run accounting and meter enrollment
+- An exclusive local reservation charges one run slot and requires room for the attempt's maximum token usage. Reconciliation records completed, failed or interrupted facts and actual tokens, with a block for unknown measurements or a token overrun.
+- Studio and CLI support opening the meter with measured counts, including confirmed zeros. Unknown earlier usage remains visible and holds eligibility through the partial Eastern week. Existing measured receipts and run facts are preserved.
+- Focused accounting, controls, Studio, practice and strategy tests passed 51 in 7.99 s, with one existing browser-marker warning. The weekly report displays run facts, with no design-outcome attribution from this ledger. Provider execution remains unavailable while hard limits and filesystem boundaries are unproven.

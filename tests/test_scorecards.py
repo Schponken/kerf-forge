@@ -92,7 +92,11 @@ try {
 for (const [width,colorScheme] of [[1440,"light"],[390,"light"],[1440,"dark"],[390,"dark"]]) {
 const p=await browser.newPage({viewport:{width,height:900},colorScheme}), errors=[];
 let accepted = "", attempts = 0;
-let controls = {enabled:false, weekly_run_limit:null, weekly_token_limit:null};
+let controls = {enabled:false, weekly_run_limit:null, weekly_token_limit:null}, opening = null;
+const runtimeData=()=>({settings:controls, eligible:false, runner_ready:false,
+  usage:opening || {runs_started:null,tokens:null},
+  metering:opening ? {source:"ledger", outcomes:{completed:0,failed:0,interrupted:0}} : {source:"legacy_receipt"},
+  reasons:[controls.enabled ? "A Studio job has priority." : "Overnight practice is off."]});
 p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/*', r=>{const path=new URL(r.request().url()).pathname;
 if(path==='/')return r.fulfill({contentType:'text/html',body:html});
@@ -100,8 +104,11 @@ if(path==='/api/projects')return r.fulfill({json:{projects:[]}});
 if(path==='/api/scorecards')return r.fulfill({json:fixture});
 if(path==='/api/learning-runtime'){
   if(r.request().method()==="POST") controls=r.request().postDataJSON();
-  return r.fulfill({json:{settings:controls, eligible:false, runner_ready:false, usage:{runs_started:null,tokens:null},
-    reasons:[controls.enabled ? "A Studio job has priority." : "Overnight practice is off."]}});
+  return r.fulfill({json:runtimeData()});
+}
+if(path==='/api/learning-runtime/meter'){
+  opening=r.request().postDataJSON();
+  return r.fulfill({json:runtimeData()});
 }
 if(path==='/api/practice')return r.fulfill({json:{workspaces:[{
   pick_number:4, idea:{prompt:"Revise the bracket"}, path:"practice/workspaces/pick-4",
@@ -133,6 +140,13 @@ await p.getByRole('spinbutton',{name:'Tokens per week'}).fill('12000');
 await p.getByRole('button',{name:'Save controls'}).click();
 await runtime.getByText('A Studio job has priority.').waitFor();
 assert.deepEqual(controls,{enabled:true,weekly_run_limit:2,weekly_token_limit:12000});
+await p.getByText('Start local meter',{exact:true}).click();
+await p.getByRole('spinbutton',{name:'Runs already started'}).fill('0');
+await p.getByRole('spinbutton',{name:'Tokens already used'}).fill('0');
+await p.getByRole('button',{name:'Start meter',exact:true}).click();
+await runtime.getByText('Local meter started.').waitFor();
+assert.deepEqual(opening,{runs_started:0,tokens:0});
+await runtime.getByText('Tracked attempts · Completed: 0 · Failed: 0 · Interrupted: 0').waitFor();
 await p.evaluate(()=>window.scrollTo(0,0));
 await p.screenshot({path:CAPTURE+'/learning-'+width+'-'+colorScheme+'.png'});
 const name=p.getByRole('textbox',{name:'New project name'});

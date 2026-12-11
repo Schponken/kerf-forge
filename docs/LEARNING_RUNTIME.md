@@ -4,4 +4,12 @@ Open **Learning** in Studio to allow overnight practice, set weekly run and toke
 
 An active Studio job takes priority. Both limits and both current-week measured counts must be available before the eligibility checks can pass. A reached limit blocks eligibility. `kerf learn runtime` shows the same local configuration, with Studio job activity unknown outside the Studio process.
 
-Studio stores the settings in the local practice workspace. The expected local meter receipt, `practice/learning-usage.json`, has an Eastern `week_start` date, a `runs_started` count and a measured `tokens` count. Only the current week's valid counts qualify. Missing, stale and partial evidence stays unknown. The future local runner owns metering, launch-time reservations, isolation, reporting and undo.
+## Local run accounting
+
+In **Learning**, use **Start local meter** to establish the accounting start. Enter measured opening counts, including confirmed zeros, when available. Unknown opening counts hold eligibility for the rest of that Eastern week. The report shows when tracking began, and the next week starts within tracked accounting.
+
+The equivalent command is `kerf learn runtime --initialize-meter`, with optional `--opening-runs` and `--opening-tokens`. Existing valid current-week totals from `practice/learning-usage.json` are retained. The receipt uses an Eastern `week_start`, a `runs_started` count and a measured `tokens` count. A metered first reservation can import those totals automatically. Recover invalid existing accounting before enrollment.
+
+Each reservation uses one local run slot and accounts for the attempt's maximum token budget against the remaining weekly allowance. Only one reservation can be active. When the attempt finishes, the ledger records the measured total and whether it completed, failed, or was interrupted. Missing final measurements hold additional reservations until reconciled. If measured usage exceeds the reservation, the report includes the actual value and blocks more reservations for that week.
+
+The weekly report counts local attempts in the Eastern week in which they were reserved. Legacy totals supply the opening usage without inventing individual outcomes. `kerf learn run` explains the execution prerequisite. A provider adapter with hard token, filesystem and foreground-job controls is still required.

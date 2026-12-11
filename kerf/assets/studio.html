@@ -1124,8 +1124,13 @@ async function showLearning() {
 function runtimeAvailability(data) {
   const usage = data.usage || {};
   const count = value => value == null ? "Unknown" : value.toLocaleString();
+  const facts = data.metering || {}, outcomes = facts.outcomes;
+  const since = facts.tracking_started_at ? new Date(facts.tracking_started_at).toLocaleString() : "";
   return `<p class="note">1:00–7:00 a.m. Eastern time</p>
-    <p class="note">This week · Runs started: ${count(usage.runs_started)} · Tokens: ${count(usage.tokens)}</p>
+    <p class="note">This week · Run allowance used: ${count(usage.runs_started)} · Measured tokens: ${count(usage.tokens)}</p>
+    ${outcomes ? `<p class="note">Tracked attempts · Completed: ${count(outcomes.completed)} · Failed: ${count(outcomes.failed)} · Interrupted: ${count(outcomes.interrupted)}</p>` : ""}
+    ${facts.partial_week ? `<p class="note">Tracking started ${esc(since)}. Earlier usage this week is unknown.</p>` : ""}
+    ${facts.active ? `<p class="note">Reserved attempt ${esc(facts.active.id)} · Up to ${count(facts.active.max_tokens)} tokens</p>` : ""}
     <p>${data.eligible ? "The current eligibility checks pass." : esc((data.reasons || []).join(" "))}</p>
     ${data.runner_ready ? "" : '<p class="note">Local runner setup pending.</p>'}`;
 }
@@ -1143,7 +1148,36 @@ function renderLearningRuntime(data) {
         <button class="primary" type="submit">Save controls</button>
       </div>
       <p role="alert"></p>
-    </form>`}</section>`;
+    </form>
+    ${data.metering?.source === "legacy_receipt" ? `<details><summary>Start local meter</summary>
+      <form onsubmit="startLearningMeter(event)">
+        <p class="note">Enter measured usage since Monday, or leave unknown counts blank.</p>
+        <div class="learning-control-fields">
+          <label>Runs already started <input type="number" name="openingRuns" min="0" max="9007199254740991" step="1"></label>
+          <label>Tokens already used <input type="number" name="openingTokens" min="0" max="9007199254740991" step="1"></label>
+          <button type="submit">Start meter</button>
+        </div><p role="alert"></p>
+      </form></details>` : ""}`}</section>`;
+}
+async function startLearningMeter(event) {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button");
+  const error = form.querySelector("[role=alert]");
+  const status = form.closest(".learning-controls").querySelector("[data-runtime-status]");
+  const number = input => input.value === "" ? null : input.valueAsNumber;
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const result = await api("/api/learning-runtime/meter", {runs_started: number(form.elements.openingRuns),
+                                                            tokens: number(form.elements.openingTokens)});
+    status.innerHTML = `<p>Local meter started.</p>${runtimeAvailability(result)}`;
+    status.tabIndex = -1;
+    form.closest("details").remove();
+    status.focus();
+  } catch (e) {
+    error.textContent = e.message;
+    button.disabled = false;
+  }
 }
 async function saveLearningRuntime(event) {
   event.preventDefault();

@@ -50,3 +50,5 @@ docs/usability/**/*.webp
 /practice/learning-runtime.json
 /practice/.learning-runtime-*
 /practice/learning-usage.json
+/practice/learning-runs.json
+/practice/.learning-runs-*

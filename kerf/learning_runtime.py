@@ -4,14 +4,14 @@ import json
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import practice, sources
+from . import learning_ledger, practice, sources
 
 
 CONFIG = "learning-runtime.json"
 METERING = "learning-usage.json"
 EASTERN = ZoneInfo("America/New_York")
 DEFAULT = {"enabled": False, "weekly_run_limit": None, "weekly_token_limit": None}
-MAX_SAFE_INTEGER = 2**53 - 1  # Settings round-trip through Studio's JavaScript numbers.
+MAX_SAFE_INTEGER = learning_ledger.MAX_SAFE_INTEGER  # Settings round-trip through Studio's JavaScript numbers.
 
 
 def _path(repo: Path, name: str) -> Path:
@@ -48,23 +48,37 @@ def _count(value: object) -> int | None:
     return value if type(value) is int and 0 <= value <= MAX_SAFE_INTEGER else None
 
 
-def _usage(repo: Path, week_start: str) -> dict:
+def legacy_usage(repo: Path, week_start: str, *, strict: bool = False) -> dict:
+    fields = ("runs_started", "tokens")
     try:
         receipt = _load(repo, METERING)
+        if strict and receipt is not None and (
+            not learning_ledger.valid_week(receipt.get("week_start"))
+            or any(receipt.get(key) is not None and _count(receipt[key]) is None for key in fields)
+        ):
+            raise ValueError("Existing measured usage is invalid and must be recovered before starting the meter")
     except (OSError, ValueError):
+        if strict:
+            raise
         receipt = None
     if receipt is None or receipt.get("week_start") != week_start:
-        return {"runs_started": None, "tokens": None}
-    return {key: _count(receipt.get(key)) for key in ("runs_started", "tokens")}
+        return dict.fromkeys(fields)
+    return {key: _count(receipt.get(key)) for key in fields}
+
+
+def accounting_week(now: datetime) -> str:
+    local_day = now.astimezone(EASTERN).date()
+    return (local_day - timedelta(days=local_day.weekday())).isoformat()
 
 
 def status(repo: Path, *, user_job_active: bool | None = None, now: datetime | None = None) -> dict:
     saved = _load(repo, CONFIG)
     settings = _settings(saved) if saved is not None else DEFAULT.copy()
     local = (now if now is not None else datetime.now(timezone.utc)).astimezone(EASTERN)
-    week_start = (local.date() - timedelta(days=local.weekday())).isoformat()
+    week_start = accounting_week(local)
     overnight = 1 <= local.hour < 7
-    usage = _usage(repo, week_start)
+    metering = learning_ledger.summary(learning_ledger.read(repo), week_start, legacy_usage(repo, week_start))
+    usage = metering["usage"]
     reasons = []
 
     if not settings["enabled"]:
@@ -74,6 +88,10 @@ def status(repo: Path, *, user_job_active: bool | None = None, now: datetime | N
             reasons.append("A Studio job has priority.")
         elif user_job_active is None:
             reasons.append("Studio job activity is unknown here.")
+        if metering["active"] is not None:
+            reasons.append("A Learning attempt already holds the local reservation.")
+        if metering["overrun_count"]:
+            reasons.append("A Learning attempt exceeded its reserved token ceiling this week.")
         if not overnight:
             reasons.append("The window opens at 1:00 a.m. Eastern time and closes at 7:00 a.m.")
         if settings["weekly_run_limit"] is None or settings["weekly_token_limit"] is None:
@@ -87,4 +105,4 @@ def status(repo: Path, *, user_job_active: bool | None = None, now: datetime | N
 
     return {"settings": settings, "usage": usage, "week_start": week_start, "inside_window": overnight,
             "user_job_active": user_job_active, "eligible": not reasons, "reasons": reasons,
-            "runner_ready": False}
+            "runner_ready": False, "metering": metering}

@@ -1988,6 +1988,14 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             return self._err("bad json")
         try:
+            if u.path == "/api/learning-runtime/meter":
+                if self.headers.get_content_type() != "application/json":
+                    return self._err("JSON opening usage is required")
+                from . import learning_ledger
+                if not isinstance(body, dict):
+                    return self._err("JSON opening usage is required")
+                learning_ledger.initialize(ROOT, body)
+                return self._json(learning_runtime_status())
             if u.path == "/api/learning-runtime":
                 if self.headers.get_content_type() != "application/json":
                     return self._err("JSON learning settings are required")

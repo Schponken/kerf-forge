@@ -448,7 +448,11 @@ def main(argv=None) -> int:
         command = trial_cmd.add_parser(action)
         command.add_argument(first, type=Path)
         command.add_argument(second, type=Path)
-    learn_sub.add_parser("runtime", help="Show the local overnight eligibility controls")
+    runtime = learn_sub.add_parser("runtime", help="Show overnight eligibility and current-week run facts")
+    runtime.add_argument("--initialize-meter", action="store_true", help="Start local metering without resetting any existing ledger")
+    runtime.add_argument("--opening-runs", type=int, help="Measured runs already started this Eastern week")
+    runtime.add_argument("--opening-tokens", type=int, help="Measured tokens already used this Eastern week")
+    learn_sub.add_parser("run", help="Explain the prerequisites for fenced Learning execution")
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -522,8 +526,15 @@ def main(argv=None) -> int:
                 else:
                     result = practice.read_strategy(ROOT)
             elif a.learn_cmd == "runtime":
-                from . import learning_runtime
+                from . import learning_ledger, learning_runtime
+                if a.initialize_meter:
+                    learning_ledger.initialize(ROOT, {"runs_started": a.opening_runs, "tokens": a.opening_tokens})
+                elif a.opening_runs is not None or a.opening_tokens is not None:
+                    raise ValueError("Opening measurements require --initialize-meter")
                 result = learning_runtime.status(ROOT)
+            elif a.learn_cmd == "run":
+                _p("Learning runner unavailable. A provider adapter must enforce filesystem, foreground-job and hard token limits.")
+                return 1
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))

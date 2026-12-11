@@ -103,8 +103,8 @@ def test_studio_endpoint_persists_opt_in_as_controls_and_observes_jobs(tmp_path,
         worker.start()
         url = f"http://127.0.0.1:{server.server_port}/api/learning-runtime"
 
-        def post(payload, content_type="application/json"):
-            return Request(url, json.dumps(payload).encode(), headers={"Content-Type": content_type})
+        def post(payload, content_type="application/json", suffix=""):
+            return Request(url + suffix, json.dumps(payload).encode(), headers={"Content-Type": content_type})
 
         try:
             with urlopen(url, timeout=2) as response:
@@ -117,6 +117,10 @@ def test_studio_endpoint_persists_opt_in_as_controls_and_observes_jobs(tmp_path,
             assert enabled["settings"] == SETTINGS
             assert enabled["reasons"][0] == "A Studio job has priority."
             assert not enabled["runner_ready"]
+            with urlopen(post({"runs_started": 0, "tokens": 0}, suffix="/meter"), timeout=2) as response:
+                metered = json.load(response)
+            assert metered["metering"]["opening_usage"] == {"runs_started": 0, "tokens": 0}
+            assert not metered["eligible"]
             with urlopen(post({**SETTINGS, "enabled": False}), timeout=2) as response:
                 assert json.load(response)["settings"]["enabled"] is False
             assert list(studio.JOBS) == ["user-test"]
