@@ -89,13 +89,25 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const html=await fs.readFile(HTML,'utf8'), browser=await openBrowser(),fixture=FIXTURE;
 try {
-for (const width of [1440,390]) {
-const p=await browser.newPage({viewport:{width,height:900}}), errors=[];
+for (const [width,colorScheme] of [[1440,"light"],[390,"light"],[1440,"dark"],[390,"dark"]]) {
+const p=await browser.newPage({viewport:{width,height:900},colorScheme}), errors=[];
+let accepted = "", attempts = 0;
 p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/*', r=>{const path=new URL(r.request().url()).pathname;
 if(path==='/')return r.fulfill({contentType:'text/html',body:html});
 if(path==='/api/projects')return r.fulfill({json:{projects:[]}});
 if(path==='/api/scorecards')return r.fulfill({json:fixture});
+if(path==='/api/practice')return r.fulfill({json:{workspaces:[{
+  pick_number:4, idea:{prompt:"Revise the bracket"}, path:"practice/workspaces/pick-4",
+  digest:"a".repeat(64), accepted
+}]}});
+if(path==='/api/practice/accept'){
+  const data=r.request().postDataJSON();
+  assert.deepEqual(data,{pick_number:4,digest:"a".repeat(64),name:"bracket_trial"});
+  if (++attempts===1) return r.fulfill({status:400,json:{error:"That project name is unavailable"}});
+  accepted=data.name;
+  return r.fulfill({json:{accepted}});
+}
 if(path==='/api/jobs')return r.fulfill({json:{jobs:[],sessions:[]}});
 return r.fulfill({json:{}});});
 await p.goto('http://kerf.test/'); await p.locator('#nav_learning').click();
@@ -108,7 +120,17 @@ assert.ok((await p.locator('#main').innerText()).includes('<script>unsafe</scrip
 assert.equal(await p.locator('#main script').count(),0);
 assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 await p.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
-await p.screenshot({path:CAPTURE+'/learning-'+width+'.png'});
+await p.screenshot({path:CAPTURE+'/learning-'+width+'-'+colorScheme+'.png'});
+const name=p.getByRole('textbox',{name:'New project name'});
+await name.fill('bracket_trial');
+await name.press('Enter');
+await p.getByRole('alert').getByText('That project name is unavailable').waitFor();
+assert.equal(await name.inputValue(),'bracket_trial');
+await name.press('Enter');
+const published=p.getByText('Published as bracket_trial');
+await published.waitFor();
+assert.equal(await published.evaluate(el=>el===document.activeElement),true);
+assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 await p.locator('#nav_grid').click();
 assert.equal(await p.locator('#nav_learning').getAttribute('aria-current'),null);
 assert.deepEqual(errors,[]); await p.close();

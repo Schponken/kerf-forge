@@ -1,6 +1,7 @@
 """Declared project inputs for source downloads; generated outputs and review approval stay separate."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path, PureWindowsPath
 
@@ -89,3 +90,29 @@ def design_files(root: Path) -> dict[str, Path]:
     if any(not isinstance(p, str) for p in needed):
         raise ValueError("Design source paths must be strings")
     return {Path(p).as_posix(): _design_file(root, p) for p in sorted(needed)}
+
+
+def with_project_name(text: str, title: str) -> str:
+    """Replace only the name scalar so engineering notes and YAML comments survive the copy."""
+    node = yaml.compose(text)
+    if not isinstance(node, yaml.MappingNode):
+        raise ValueError("project.yaml must contain a mapping")
+    for key, value in node.value:
+        if key.value == "name" and isinstance(value, yaml.ScalarNode):
+            old = text[value.start_mark.index:value.end_mark.index]
+            return (text[:value.start_mark.index] + json.dumps(title, ensure_ascii=False) +
+                    ("\n" if old.endswith("\n") else "") + text[value.end_mark.index:])
+    raise ValueError("project.yaml needs a scalar name")
+
+
+def write_starter(d: Path, title: str) -> None:
+    """Create the starter contract and enroll it in the early design gates."""
+    from . import stages
+
+    (d / "parts").mkdir(parents=True)
+    title_yaml = yaml.safe_dump({"name": title}, allow_unicode=True, sort_keys=False).rstrip()
+    text = (f"{title_yaml}\nprinter: Bambu Lab A2L\nparams: {{}}\nparts: {{}}\npurchased: {{}}\nassembly:\n  root: TODO\n"
+            "  joints: []\nrequirements: []\nuse_story:              # who, where, how often, what goes wrong (kerf/usestory.py)\n"
+            "  who: TODO\n  where: [indoor]\n  how_often: TODO\n  goes_wrong: []\n")
+    (d / "project.yaml").write_text(text, encoding="utf-8")
+    stages.initialize(d)

@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from . import project
-from .sources import inside as _inside
+from .sources import inside as _inside, with_project_name as _title
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -74,17 +74,6 @@ def describe(name: str) -> dict:
             "requirements": data.get("requirements") or [],
             "source_review": review_status(str(source)),
             "instance_status": "Not checked or reviewed; source proof is not transferred."}
-
-
-def _title(text: str, title: str) -> str:
-    """Replace only the name scalar so engineering notes and YAML comments survive the copy."""
-    node = yaml.compose(text)
-    for key, value in node.value:
-        if key.value == "name" and isinstance(value, yaml.ScalarNode):
-            old = text[value.start_mark.index:value.end_mark.index]
-            return (text[:value.start_mark.index] + json.dumps(title, ensure_ascii=False) +
-                    ("\n" if old.endswith("\n") else "") + text[value.end_mark.index:])
-    raise ValueError("Module project.yaml needs a scalar name")
 
 
 def instantiate(module: str, name: str, title: str, *, projects_dir: Path | None = None) -> Path:

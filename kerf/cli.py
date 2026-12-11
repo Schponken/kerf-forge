@@ -359,15 +359,8 @@ def new(name, title, module=None) -> int:
         _p(f"Created projects/{name} from {module}, with its source contract and checks. "
            f"Read MODULE.md; this new project is not checked or reviewed. Run `kerf check {name}` next.")
         return 0
-    (d / "parts").mkdir(parents=True)
-    import yaml
-    title_yaml = yaml.safe_dump({"name": title}, allow_unicode=True, sort_keys=False).rstrip()
-    text = (f"{title_yaml}\nprinter: Bambu Lab A2L\nparams: {{}}\nparts: {{}}\npurchased: {{}}\nassembly:\n  root: TODO\n"
-            "  joints: []\nrequirements: []\nuse_story:              # who, where, how often, what goes wrong (kerf/usestory.py)\n"
-            "  who: TODO\n  where: [indoor]\n  how_often: TODO\n  goes_wrong: []\n")
-    (d / "project.yaml").write_text(text, encoding="utf-8")
-    from . import stages
-    stages.initialize(d)
+    from .sources import write_starter
+    write_starter(d, title)
     _p(f"Created starter files in projects/{name}. Add parts and an assembly before building; for an AI-generated design, use New design in Kerf Studio.")
     return 0
 
@@ -439,6 +432,8 @@ def main(argv=None) -> int:
     learn_sub = learn.add_subparsers(dest="learn_cmd", required=True)
     learn_sub.add_parser("scorecards", help="Read recorded lesson evidence; does not start practice")
     learn_sub.add_parser("pick", help="Record a manual practice suggestion in practice/picks.json")
+    practice_start = learn_sub.add_parser("start", help="Create a workspace from a recorded practice pick")
+    practice_start.add_argument("pick_number", type=int)
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -492,6 +487,9 @@ def main(argv=None) -> int:
             elif a.learn_cmd == "pick":
                 from . import practice
                 result = practice.pick(ROOT)
+            elif a.learn_cmd == "start":
+                from . import practice_projects
+                result = practice_projects.start(ROOT, a.pick_number)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))

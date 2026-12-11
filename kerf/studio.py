@@ -1843,6 +1843,9 @@ class Handler(BaseHTTPRequestHandler):
             if parts == ["api", "scorecards"]:
                 from . import scorecards
                 return self._json(scorecards.read(ROOT))
+            if parts == ["api", "practice"]:
+                from . import practice_projects
+                return self._json({"workspaces": practice_projects.workspaces(ROOT)})
             if parts == ["api", "projects"]:
                 return self._json({"projects": [summary(n) for n in project_names()], "claude": bool(claude_bin()), "codex": bool(agent.codex_bin()),
                                    "agent": agent.mode(),
@@ -1975,6 +1978,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             return self._err("bad json")
         try:
+            if u.path == "/api/practice/accept":
+                if self.headers.get_content_type() != "application/json" or not isinstance(body, dict):
+                    return self._err("A JSON workspace selection is required")
+                from . import practice_projects
+                return self._json(practice_projects.accept(ROOT, body.get("pick_number"),
+                                                            body.get("name"), body.get("digest")))
             name = body.get("project")
             if u.path in ("/api/new", "/api/quote"):
                 try:

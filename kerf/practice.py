@@ -1,5 +1,6 @@
 """Pick a manual Learning Mode exercise and remember previous suggestions."""
 from collections import Counter
+from contextlib import contextmanager
 import fcntl
 import json
 from pathlib import Path
@@ -50,20 +51,9 @@ def pick(repo: Path) -> dict:
         raise ValueError("learning/ideas.json needs unique, sourced ideas for new, revisit, and drill")
 
     directory = repo / "practice"
-    if directory.is_symlink():
-        raise ValueError("practice must be a directory in the Kerf checkout")
-    directory.mkdir(exist_ok=True)
     path = directory / "picks.json"
-    # Hold the lock through the replacement so concurrent picks count in order.
-    with (directory / ".picks.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            history = json.loads(path.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            history = []
-        if not _valid_rows(history, IDEA_FIELDS):
-            raise ValueError("practice/picks.json is not a valid pick history")
-
+    with locked(repo):
+        history = read_history(repo)
         idea, wildcard, similar = _choose(ideas, history)
         history.append(idea)
         with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
@@ -86,3 +76,29 @@ def pick(repo: Path) -> dict:
             "warning": "Too similar to a recent pick." if similar else None,
             "similar_to": similar, "coverage": coverage,
             "mix": {mode: mix[mode] for mode in MODES}}
+
+@contextmanager
+def locked(repo: Path):
+    directory = repo / "practice"
+    if directory.is_symlink():
+        raise ValueError("practice must be a directory in the Kerf checkout")
+    directory.mkdir(exist_ok=True)
+    lock_path = directory / ".picks.lock"
+    if lock_path.is_symlink():
+        raise ValueError("practice lock cannot be a symbolic link")
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def read_history(repo: Path) -> list[dict]:
+    path = repo / "practice/picks.json"
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("practice history cannot use symbolic links")
+    try:
+        history = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    if not _valid_rows(history, IDEA_FIELDS):
+        raise ValueError("practice/picks.json is not a valid pick history")
+    return history

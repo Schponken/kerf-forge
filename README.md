@@ -71,6 +71,9 @@ independent review (design-reviewer subagent) → commit. You get `projects/<nam
 | `kerf verify` | the definition of done: tests, every project, every review current, every eval |
 | `kerf status` | one-screen overview |
 | `kerf learn pick` | suggest a practice exercise and record the suggestion locally in `practice/picks.json` |
+| `kerf learn start <pick-number>` | open an editable workspace under `practice/workspaces/` |
+
+To keep a practice design, open **Learning** in Studio, choose its workspace, and publish a copy under a new project name. Published copies need their own checks and review.
 
 What to open after a build: `out/viewer.html` (assembly with joint sliders and explode), `out/bom.md` (shopping
 list), `out/ASSEMBLY.md`, `out/WIRING.md` + `out/wiring.svg`, `out/plates/*.3mf` (open in Bambu Studio).

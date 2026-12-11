@@ -124,6 +124,13 @@ a{color:var(--info)}
 .tab.sel{color:var(--ink)}
 .body{padding:22px 30px 120px;animation:fadeIn .3s both}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.practice-workspaces{margin-block-end:16px}
+.practice-workspaces article + article{border-block-start:1px solid var(--line);margin-block-start:18px;padding-block-start:14px}
+.practice-workspaces .row{flex-wrap:wrap;align-items:end}
+.practice-workspaces label{flex:1 1 220px;min-width:0;max-width:36ch}
+.practice-workspaces input{font-size:16px;margin-block-start:4px}
+.practice-workspaces [role=alert]:empty{margin:0}
+.practice-workspaces [role=alert]{color:var(--bad)}
 .viewer{width:100%;height:calc(100vh - 260px);min-height:440px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .empty{text-align:center;padding:60px 20px;color:var(--muted)}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
@@ -1098,13 +1105,55 @@ async function showLearning() {
   const ticket = S.ticket;
   $("#main").innerHTML = `<div class="body"><p role="status">Loading lesson scorecards…</p></div>`;
   try {
-    const d = await api("/api/scorecards");
+    const [d, practice] = await Promise.all([
+      api("/api/scorecards"), api("/api/practice").catch(e => ({error: e.message}))
+    ]);
     if (ticket !== S.ticket) return;
-    $("#main").innerHTML = `<div class="head"><h1>Learning</h1><p class="desc">Recorded observations of what lessons have helped. Historical problems alone do not count as applications or work saved. Promotions are proposals for approval.</p></div><div class="body">${d.lessons.map(learningCard).join("") || '<div class="card"><p>No lessons recorded yet. Run a look-back after a project diary is available.</p></div>'}</div>`;
+    $("#main").innerHTML = `<div class="head"><h1>Learning</h1><p class="desc">Recorded observations of what lessons have helped. Historical problems alone do not count as applications or work saved. Promotions are proposals for approval.</p></div><div class="body">${renderPractice(practice)}${d.lessons.map(learningCard).join("") || '<div class="card"><p>No lessons recorded yet. Run a look-back after a project diary is available.</p></div>'}</div>`;
   } catch (e) {
     if (ticket === S.ticket) $("#main").innerHTML = `<div class="body"><div class="banner bad" role="alert">Couldn’t load scorecards: ${esc(e.message)}</div><button onclick="showLearning()">Try again</button></div>`;
   }
 }
+function renderPractice(data) {
+  const workspaces = data.workspaces || [];
+  return `<section class="card practice-workspaces"><h2>Practice workspaces</h2>${data.error ? `<p class="bad" role="alert">${esc(data.error)}</p>` :
+    workspaces.map(workspace => `<article><h3>Practice pick ${esc(workspace.pick_number)}</h3>
+      <p>${esc(workspace.idea.prompt)}</p><p class="note"><code>${esc(workspace.path)}</code></p>
+      ${workspace.accepted ? `<p>Published as ${esc(workspace.accepted)}</p>` : workspace.error ? `<p role="alert">${esc(workspace.error)}</p>` :
+      `<form data-pick="${esc(workspace.pick_number)}" data-digest="${esc(workspace.digest)}" onsubmit="publishPractice(event)">
+        <div class="row">
+          <label>New project name <input name="name" placeholder="e.g. bracket_trial" maxlength="41"
+              pattern="[a-z][a-z0-9_]{1,40}" title="2–41 lowercase letters, numbers or underscores, starting with a letter" required></label>
+          <button class="primary" type="submit">Publish copy</button>
+        </div><p role="alert"></p>
+      </form>`}</article>`).join("") || '<p>To open a local workspace, run <code>kerf learn pick</code> and then <code>kerf learn start &lt;pick number&gt;</code>.</p>'}</section>`;
+}
+async function publishPractice(event) {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button"), status = form.querySelector("[role=alert]");
+  const ticket = S.ticket;
+  button.disabled = true;
+  button.textContent = "Publishing…";
+  status.textContent = "";
+  try {
+    const result = await api("/api/practice/accept", {pick_number: Number(form.dataset.pick), digest: form.dataset.digest,
+                                                     name: form.elements.name.value});
+    if (ticket === S.ticket) {
+      const published = document.createElement("p");
+      published.setAttribute("role", "status");
+      published.tabIndex = -1;
+      published.textContent = `Published as ${result.accepted}`;
+      form.replaceWith(published);
+      published.focus();
+    }
+    await loadProjects();
+  } catch (e) {
+    status.textContent = e.message;
+    button.disabled = false;
+    button.textContent = "Publish copy";
+  }
+}
+
 function learningCard(row) {
   const c = row.scorecard, events = row.applications || [];
   const flag = {blocking:"Review: blocked good work", dead:"Review: no catches in recorded applications", unmeasured:"No applications recorded", observed:"Applications recorded"}[c.flag];
