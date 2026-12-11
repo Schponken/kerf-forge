@@ -45,3 +45,5 @@ docs/usability/**/*.webp
 /practice/.picks-*
 /practice/.picks.lock
 /practice/workspaces/
+/practice/pick-strategy.json
+/practice/.pick-strategy-*

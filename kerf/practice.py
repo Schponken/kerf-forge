@@ -9,6 +9,9 @@ from tempfile import NamedTemporaryFile
 
 
 MODES = ("new", "revisit", "drill")
+DEFAULT_PRIORITY = "avoid_similar"
+PICK_PRIORITIES = (DEFAULT_PRIORITY, "coverage")
+STRATEGY_FILE = "pick-strategy.json"
 IDEA_FIELDS = ("id", "mode", "category", "family", "prompt", "source")
 
 
@@ -20,7 +23,7 @@ def _valid_rows(rows: object, fields: tuple[str, ...]) -> bool:
     )
 
 
-def _choose(ideas: list[dict], history: list[dict]) -> tuple[dict, bool, list[str]]:
+def _choose(ideas: list[dict], history: list[dict], priority: str) -> tuple[dict, bool, list[str]]:
     mix = Counter(row["mode"] for row in history)
     mode = min(MODES, key=mix.__getitem__)
     candidates = [idea for idea in ideas if idea["mode"] == mode]
@@ -36,9 +39,13 @@ def _choose(ideas: list[dict], history: list[dict]) -> tuple[dict, bool, list[st
     else:
         coverage = Counter(row["category"] for row in history)
         repeats = Counter(row["id"] for row in history)
-        idea = min(candidates, key=lambda row: (
-            bool(similar_ids(row)), coverage[row["category"]], repeats[row["id"]], row["id"]
-        ))
+        def rank(row):
+            criteria = (bool(similar_ids(row)), coverage[row["category"]])
+            if priority == "coverage":
+                criteria = criteria[::-1]
+            return (*criteria, repeats[row["id"]], row["id"])
+
+        idea = min(candidates, key=rank)
     return idea, wildcard, similar_ids(idea)
 
 
@@ -54,18 +61,12 @@ def pick(repo: Path) -> dict:
     path = directory / "picks.json"
     with locked(repo):
         history = read_history(repo)
-        idea, wildcard, similar = _choose(ideas, history)
-        history.append(idea)
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
-                                prefix=".picks-", delete=False) as handle:
-            temporary = Path(handle.name)
-            try:
-                json.dump(history, handle, indent=2, ensure_ascii=False)
-                handle.write("\n")
-                handle.close()
-                temporary.replace(path)
-            finally:
-                temporary.unlink(missing_ok=True)
+        strategy = read_strategy(repo)
+        idea, wildcard, similar = _choose(ideas, history, strategy["priority"])
+        active = strategy["active_trial"]
+        trial_id = active["id"] if active and not wildcard else None
+        history.append({**idea, "trial_id": trial_id} if trial_id else idea)
+        write_json(path, history)
 
     coverage = dict.fromkeys((row["category"] for row in ideas), 0)
     for row in history:
@@ -75,6 +76,7 @@ def pick(repo: Path) -> dict:
     return {"pick_number": len(history), "idea": idea, "wildcard": wildcard,
             "warning": "Too similar to a recent pick." if similar else None,
             "similar_to": similar, "coverage": coverage,
+            "priority": strategy["priority"], "trial_id": trial_id,
             "mix": {mode: mix[mode] for mode in MODES}}
 
 @contextmanager
@@ -102,3 +104,39 @@ def read_history(repo: Path) -> list[dict]:
     if not _valid_rows(history, IDEA_FIELDS):
         raise ValueError("practice/picks.json is not a valid pick history")
     return history
+
+def read_strategy(repo: Path) -> dict:
+    path = repo / "practice" / STRATEGY_FILE
+    if path.parent.is_symlink() or path.is_symlink():
+        raise ValueError("Practice strategy paths cannot use symbolic links")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"priority": DEFAULT_PRIORITY, "active_trial": None, "last_trial": None, "used_baseline_pairs": []}
+    if (not isinstance(data, dict) or data.get("priority") not in PICK_PRIORITIES
+            or "active_trial" not in data or "last_trial" not in data
+            or not isinstance(data.get("used_baseline_pairs"), list)):
+        raise ValueError("The practice strategy state is invalid")
+    for key in ("active_trial", "last_trial"):
+        trial = data[key]
+        if trial is not None and (not isinstance(trial, dict) or not isinstance(trial.get("id"), str)
+                                  or trial.get("baseline") not in PICK_PRIORITIES):
+            raise ValueError("The practice strategy trial is invalid")
+    active = data["active_trial"]
+    if active and active.get("alternative") != data["priority"]:
+        raise ValueError("The active trial priority differs from the saved picker priority")
+    return data
+
+
+def write_json(path: Path, data: dict | list) -> None:
+    """Publish a complete local JSON record. The caller holds the practice lock."""
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                            prefix=f".{path.stem}-", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            json.dump(data, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+            handle.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)

@@ -107,7 +107,7 @@ def _digest(data: dict) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def _write_receipt(repo: Path, result: dict) -> str:
+def write_receipt(repo: Path, result: dict) -> str:
     directory = sources.inside(repo, ".cache/learning-strategies")
     directory.mkdir(parents=True, exist_ok=True)
     content = json.dumps(result, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
@@ -129,7 +129,7 @@ def _write_receipt(repo: Path, result: dict) -> str:
     return str(target.relative_to(repo))
 
 
-def compare(repo: Path, baseline: Path, alternative: Path) -> dict:
+def evaluate(baseline: Path, alternative: Path, *, stable_setting: str | None = None) -> dict:
     a, a_diary = _read_observation(baseline)
     b, b_diary = _read_observation(alternative)
     if a["context"] != b["context"]:
@@ -138,9 +138,14 @@ def compare(repo: Path, baseline: Path, alternative: Path) -> dict:
     changed = [key for key in a_settings
                if key in b_settings and (type(a_settings[key]) is not type(b_settings[key])
                                           or a_settings[key] != b_settings[key])]
-    if a_settings.keys() != b_settings.keys() or len(changed) != 1:
-        raise ValueError("Change exactly one strategy setting between trials")
-    setting = changed[0]
+    if stable_setting is None:
+        if a_settings.keys() != b_settings.keys() or len(changed) != 1:
+            raise ValueError("Change exactly one strategy setting between trials")
+        setting = changed[0]
+    else:
+        if a_settings.keys() != b_settings.keys() or changed or stable_setting not in a_settings:
+            raise ValueError("The two baseline observations must use the same picker strategy settings")
+        setting = stable_setting
     context = {key: a["context"][key] for key in CONTEXT}
     a_metrics, a_sessions, a_reviews = _metrics(a_diary, context["model"])
     b_metrics, b_sessions, b_reviews = _metrics(b_diary, context["model"])
@@ -180,7 +185,12 @@ def compare(repo: Path, baseline: Path, alternative: Path) -> dict:
     else:
         decision = "keep_baseline_no_improvement"
 
-    result = {
+    trial_id, pick_number = b.get("trial_id"), b.get("pick_number")
+    if trial_id is not None and (not _nonempty(trial_id) or not _count(pick_number) or pick_number == 0):
+        raise ValueError("A picker trial result needs its trial ID and positive pick number")
+    return {
+        "trial_id": trial_id,
+        "pick_number": pick_number,
         "context": context,
         "setting": setting,
         "unchanged_settings": {key: value for key, value in a_settings.items() if key != setting},
@@ -192,4 +202,6 @@ def compare(repo: Path, baseline: Path, alternative: Path) -> dict:
         "deltas": deltas,
         "missing_or_incomparable": incomplete,
     }
-    return {**result, "receipt": _write_receipt(repo, result)}
+def compare(repo: Path, baseline: Path, alternative: Path) -> dict:
+    result = evaluate(baseline, alternative)
+    return {**result, "receipt": write_receipt(repo, result)}

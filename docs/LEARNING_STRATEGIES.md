@@ -36,3 +36,14 @@ For comparable exam evidence, each trial can optionally include `"exam_score": {
 The receipt includes the context, settings, aggregate evidence, diary digests and recommendation under `.cache/learning-strategies/`. Positive differences show regressions. A comparison with a regression, a tie, or insufficient evidence retains the baseline value in the recommendation. An improvement is proposed for review. Worker settings and any trial execution remain under owner control.
 
 For proven parts or assemblies, use the [existing reviewed module library](MODULES.md). A design still needs its own engineering checks and review.
+
+
+## Try the practice picker priority
+
+The default picker favors avoiding recently similar ideas first. A local trial can temporarily rank coverage first. The fixed wildcard schedule and the three-way mode balance still apply.
+
+1. Prepare two independent completed observations using the same current `"pick_priority": "avoid_similar"` setting with passing reviews and no improvement on any measured metric in the second run. Run `kerf learn picker-trial start previous.json baseline.json`. Save the second file and its diary as the trial baseline.
+2. Use an ordinary `kerf learn pick` selection during the trial. A non-wildcard pick returns a trial ID and a pick number. Record the paired trial's evidence using the same context, change only `pick_priority` to `coverage`, and add the returned top-level `trial_id` and `pick_number` to the alternative observation.
+3. Run `kerf learn picker-trial finish baseline.json alternative.json`. The picker restores its saved baseline priority. If the alternative improved, its recommendation remains available for review.
+
+Use `kerf learn picker-trial status` to inspect the current priority, or `kerf learn picker-trial cancel` to return to the saved baseline before the evidence is complete.

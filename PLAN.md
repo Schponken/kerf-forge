@@ -279,7 +279,8 @@ Each tool is adopted only where it beats what Kerf already does; the reason goes
   - [ ] Owner supplies the private exam checkout and separately authorizes any scheduled execution.
 - [ ] Learning Mode phase 7, learning how to learn (Codex OK): per-project numbers (usage, review rounds, problems found late, exam score); when they stall, change one learning setting at a time and compare; strategies tagged with where they work; proven parts become modules (kerf/modules.py); test: a deliberately bad setting is noticed and corrected
   - [x] Manual, one-setting comparisons using independent diary snapshots, identical declared conditions and local evidence receipts. Regressions and missing measurements retain the baseline recommendation.
-  - [ ] Detect stalled progress, apply and restore a worker-visible Learning Mode setting, and verify it with comparable runs. Use the existing reviewed module library for reusable assemblies.
+  - [x] Detect a lack of measured improvement across two comparable passing baseline runs, manually start one local picker priority trial and restore the saved priority when the trial closes.
+  - [ ] Collect real comparable runs across scenarios and connect trial evidence to wider Learning Mode operation. Use the existing reviewed module library for reusable assemblies.
 - [ ] Learning Mode phase 8, the switch (Codex OK): Studio corner switch (budget in tokens / runs per week, overnight 1-7 am ET, steps aside when other Kerf jobs run, what it's doing now, weekly report card whose claims match the diary, undo, off); `kerf learn run` is the local runner Studio starts, using kerf/agent.py (Claude, or Codex when Claude's usage is out); fences enforced in code: never edits checks / thresholds / catalog values / tests / review.json, no purchases or prints; tests
 
 ## Phase 5 — final audit

@@ -1614,3 +1614,8 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 ## 2026-12-11 — Compare recorded Learning strategies
 - `kerf learn compare` compares independent diary snapshots with identical declared context and one changed setting. Receipts retain the baseline recommendation after a regression or missing evidence and flag a supported improvement for review. Recorded token, review and late-finding counts remain distinguishable from missing data.
 - Focused strategy, exam, CLI and diary tests on grader base f074547 with the comparison changes applied passed 29 in 4.64 s. Samples are synthetic. The comparison stores only a local receipt and leaves stall detection and worker-side application or rollback for follow-up.
+
+## 2026-12-11 — Local picker strategy trial and rollback
+- Two comparable, independent passing baseline reports with no improvement can start one manual picker trial. It changes only whether unseen categories or similar families rank first. The picker tags each affected non-wildcard pick, and the existing mode balance and wildcard cadence still apply.
+- Completion requires the frozen baseline and a numbered pick tied to the active trial. Completing or cancelling restores the saved priority. Mixed or insufficient evidence retains the baseline, and an improvement remains a proposal.
+- Focused strategy, practice, workspace, CLI, diary and exam tests passed 43 in 6.15 s using synthetic fixtures. Cross-scenario trial evidence and any automation remain open.

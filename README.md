@@ -74,6 +74,7 @@ independent review (design-reviewer subagent) → commit. You get `projects/<nam
 | `kerf learn start <pick-number>` | open an editable workspace under `practice/workspaces/` |
 | `kerf learn exam` | explain private exam setup or, when an owner provides a private checkout, check due status and grade a submission |
 | `kerf learn compare <baseline.json> <alternative.json>` | compare two recorded Learning trials with one declared settings difference |
+| `kerf learn picker-trial status` | show the current practice ranking and any local trial |
 
 See the [private exam workflow](docs/LEARNING_EXAM.md) and [strategy comparisons](docs/LEARNING_STRATEGIES.md) for the input formats.
 
