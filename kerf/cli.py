@@ -437,6 +437,17 @@ def main(argv=None) -> int:
     exam = learn_sub.add_parser("exam", help="Check or grade a submission in a separate private exam checkout")
     exam.add_argument("--private-set", metavar="DIRECTORY")
     exam.add_argument("--submission", metavar="FILE", help="JSON path relative to the private exam directory")
+    compare = learn_sub.add_parser("compare", help="Compare one strategy setting using previously recorded trials")
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("alternative", type=Path)
+    trial = learn_sub.add_parser("picker-trial", help="Check, start, finish, or cancel a local picker trial")
+    trial_cmd = trial.add_subparsers(dest="trial_cmd", required=True)
+    trial_cmd.add_parser("status")
+    trial_cmd.add_parser("cancel")
+    for action, first, second in (("start", "previous", "baseline"), ("finish", "baseline", "alternative")):
+        command = trial_cmd.add_parser(action)
+        command.add_argument(first, type=Path)
+        command.add_argument(second, type=Path)
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -496,6 +507,19 @@ def main(argv=None) -> int:
             elif a.learn_cmd == "exam":
                 from . import exams
                 result = exams.exam(ROOT, a.private_set, a.submission)
+            elif a.learn_cmd == "compare":
+                from . import strategies
+                result = strategies.compare(ROOT, a.baseline, a.alternative)
+            elif a.learn_cmd == "picker-trial":
+                from . import pick_trials, practice
+                if a.trial_cmd == "start":
+                    result = pick_trials.start(ROOT, a.previous, a.baseline)
+                elif a.trial_cmd == "finish":
+                    result = pick_trials.finish(ROOT, a.baseline, a.alternative)
+                elif a.trial_cmd == "cancel":
+                    result = pick_trials.cancel(ROOT)
+                else:
+                    result = practice.read_strategy(ROOT)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))
