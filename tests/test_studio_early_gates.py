@@ -194,13 +194,15 @@ try {
     await page.getByRole("checkbox",{name:"Start with a rough project (pilot)"}).check();
     await page.getByRole("button",{name:"Create rough project from this brief"}).click();
     await page.getByRole("heading",{name:"Pilot Holder "+width}).waitFor();
-    await page.getByRole("button",{name:"Change something"}).click();
+    assert.equal(await page.getByRole("button",{name:"Build kit",exact:true}).count(),0);
+    await page.getByRole("button",{name:"Prepare early evidence",exact:true}).click();
     const modal=page.locator("#modalbox");
     await modal.getByText("Choose a declared item as the rough assembly root before detail work.").waitFor();
     assert.equal(await modal.locator("#edstage").inputValue(),"rough");
     assert.equal(await modal.locator('option[value="detail"]').isDisabled(),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors,[]);
+    await page.evaluate(()=>document.getAnimations().forEach(animation=>animation.finish()));
     await page.screenshot({path:CAPTURE+"/early-gates-"+width+".png"});
     await page.close();
   }

@@ -876,6 +876,7 @@ function statusPill(p) {
 }
 function projectContext(d) {
   if ((d.running || []).length) return {kind:"info", label:"Work in progress", text:"Work is still running. The model, checks and files may change as it finishes."};
+  if (d.early_stage && !d.early_stage.detail_unlocked) return {kind:"warn", label:"Early evidence pending", text:(d.early_stage.problems || []).join(" ")};
   if (d.stale) return {kind:"warn", label:"Build out of date", text:"This design changed after the last build. Its saved checks and files describe the earlier version; rebuild before relying on them."};
   if (!d.built) return {kind:"", label:"Not built yet", text:"Build this design to create its model, run checks and prepare the print files."};
   if (!d.ok) return {kind:"bad", label:d.stubs ? "Design incomplete" : d.problems ? `${d.problems} problem${d.problems === 1 ? "" : "s"} to review` : "Checks need attention", text:d.stubs ? "Some parts are still placeholders. Review the reported problems before preparing this design to make." : `${d.problems || "There are"} reported problem${d.problems === 1 ? "" : "s"}. Review what failed and why before making this design.`};
@@ -884,6 +885,7 @@ function projectContext(d) {
 }
 function renderProject() {
   const d = S.detail; if (!d) return;
+  const locked = d.early_stage && !d.early_stage.detail_unlocked;
   const context = projectContext(d), focused = document.activeElement.id, tabScroll = $("#tabs")?.scrollLeft || 0;
   const plates = d.files.some(f => f.startsWith("out/plates/") && f.endsWith(".3mf"));
   const tabs = [["model","3D model"],["tune","Tune"],["results","Checks"],["files","Files & guides"],["history","History"]];
@@ -907,18 +909,18 @@ function renderProject() {
       ${d.use_story ? `<p class="note story">Designed for: ${esc(d.use_story.who || "")}${(d.use_story.where || []).length ? ", " + esc(d.use_story.where.join(", ")) : ""}${d.use_story.how_often ? ", " + esc(d.use_story.how_often) : ""}${(d.use_story.hazards || []).length ? ` · checked against: ${esc(d.use_story.hazards.join(", "))}` : ""}${(d.use_story.accepted_failures || []).map(a => `<br>Accepted: ${esc(a.hazard)}: ${esc(a.consequence)}`).join("")}</p>` : ""}
       <div class="actions">
         ${d.built ? `<button class="${!d.ok && !d.stale && !(d.running || []).length ? "primary" : ""}" onclick="setTab('results');$('#project-tab-results').focus()">${d.stale ? "Review last build’s checks" : "Review checks"}</button>` : ""}
-        <span class="project-build-group" role="group" aria-label="Build and options"><button id="project-build" class="${!d.built || d.stale ? "primary" : ""}" onclick="runMode('kit')" title="Every check, then print plates, shopping list, assembly guide and the 3D viewer">Build kit${modeEst(d, "kit")}</button>
+        ${locked ? '<button class="primary" onclick="openEdit(&quot;&quot;, {})">Prepare early evidence</button><button onclick="run(&quot;check&quot;)">Run rough checks</button>' : `<span class="project-build-group" role="group" aria-label="Build and options"><button id="project-build" class="${!d.built || d.stale ? "primary" : ""}" onclick="runMode('kit')" title="Every check, then print plates, shopping list, assembly guide and the 3D viewer">Build kit${modeEst(d, "kit")}</button>
         <span class="more"><button onclick="toggleMenu(event)" aria-haspopup="true" title="Run only as deep as you need">Depth ▾</button>
           <div class="menu modes" id="modemenu">
             ${(d.modes || []).filter(m => m.mode !== "ship").map(m => `<button onclick="runMode('${m.mode}')"><b>${esc(m.label)}</b>${m.estimate ? ` <small>${about(m.estimate)}</small>` : ""}<span class="sub">${esc(m.gives)}</span><span class="sub cost">${esc(m.cost)}</span></button>`).join("")}
             <hr>
             <button onclick="askShip()"><b>📦 Ship it…</b><span class="sub">${esc(((d.modes || []).find(m => m.mode === "ship") || {}).gives || "")}</span></button>
           </div></span></span>
-        <button onclick="openEdit('', {})" title="Describe a change to this design">Change something</button>
+        <button onclick="openEdit('', {})" title="Describe a change to this design">Change something</button>`}
         <span class="more"><button onclick="toggleMenu(event)" aria-haspopup="true">More ▾</button>
           <div class="menu" id="moremenu">
-        ${d.can_optimise ? `<button onclick="run('optimise')" title="Search the params project.yaml lists under optimise: for a lighter design that still passes every check; writes OPTIMISE.md (runs on this computer, no Claude usage)">⚖ Optimise</button>` : ""}
-        ${d.last_mode && !["kit", "ship"].includes(d.last_mode) ? `<button class="upgrade" onclick="runMode('kit')" title="Runs only what the ${esc(modeLabel(d, d.last_mode))} run did not: built parts and solved load cases are reused">⬆ Upgrade to Build kit</button>` : ""}
+        ${!locked && d.can_optimise ? `<button onclick="run('optimise')" title="Search the params project.yaml lists under optimise: for a lighter design that still passes every check; writes OPTIMISE.md (runs on this computer, no Claude usage)">⚖ Optimise</button>` : ""}
+        ${!locked && d.last_mode && !["kit", "ship"].includes(d.last_mode) ? `<button class="upgrade" onclick="runMode('kit')" title="Runs only what the ${esc(modeLabel(d, d.last_mode))} run did not: built parts and solved load cases are reused">⬆ Upgrade to Build kit</button>` : ""}
 
             <button onclick="run('check')">✓ Check everything <span class="sub">no files${e.check ? " · " + about(e.check) : ""}</span></button>
             <button onclick="run('quick')">⚡ Quick check <span class="sub">no motion or strength</span></button>
@@ -935,7 +937,7 @@ function renderProject() {
 
       </div>
     </div>
-    ${S.settings.autofix ? '<p class="note" style="margin:0 16px 10px">Auto-fix is on: a failed build can use your Claude Code plan and change this design. Turn it off under More.</p>' : ''}
+    ${!locked && S.settings.autofix ? '<p class="note" style="margin:0 16px 10px">Auto-fix is on: a failed build can use your Claude Code plan and change this design. Turn it off under More.</p>' : ''}
     <div class="tabs" id="tabs" role="tablist" aria-label="Project views" onkeydown="projectTabKey(event)">${tabs.map(([k, l]) => `<button class="tab" id="project-tab-${k}" role="tab" aria-controls="tabbody" data-t="${k}" onclick="setTab('${k}')">${l}</button>`).join("")}</div>
     <div class="body" id="tabbody" role="tabpanel" tabindex="0"></div></section>`;
   updateProjectBrief(); setTab(S.tab);
@@ -980,6 +982,9 @@ function projectTabKey(e) {
 }
 
 function notBuilt(what) {
+  const staged = S.detail?.early_stage;
+  if (staged && !staged.detail_unlocked)
+    return `<div class="card empty"><b>Early evidence pending</b><p>${esc(staged.problems.join(" "))}</p></div>`;
   return `<div class="card empty"><b>Not built yet</b>${what}<br><br><button class="primary" onclick="run('build')">⚙ Build now</button>
     <p class="note">A build runs every check and writes the 3D viewer, print plates, BOM and assembly guide (a few minutes).</p></div>`;
 }
@@ -2468,7 +2473,7 @@ async function startNew(opt) {
   if (r.ok && j.project) {
     await loadProjects();
     await select(j.project);
-    toast("Rough project created", "Open the project’s checks or start rough evidence work from Change something.", "ok");
+    toast("Rough project created", "Use Prepare early evidence or run rough checks from the project.", "ok");
     return;
   }
   if (r.ok && j.job) { watch(j.job); toast("Design started", "Claude Code is researching. Watch it work in the panel.", "ok"); return; }
