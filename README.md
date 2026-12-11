@@ -72,6 +72,9 @@ independent review (design-reviewer subagent) → commit. You get `projects/<nam
 | `kerf status` | one-screen overview |
 | `kerf learn pick` | suggest a practice exercise and record the suggestion locally in `practice/picks.json` |
 | `kerf learn start <pick-number>` | open an editable workspace under `practice/workspaces/` |
+| `kerf learn exam` | explain private exam setup or, when an owner provides a private checkout, check due status and grade a submission |
+
+See the [private exam workflow](docs/LEARNING_EXAM.md) for the manifest and submission formats.
 
 To keep a practice design, open **Learning** in Studio, choose its workspace, and publish a copy under a new project name. Published copies need their own checks and review.
 
