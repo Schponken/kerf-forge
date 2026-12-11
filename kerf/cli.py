@@ -434,6 +434,9 @@ def main(argv=None) -> int:
     learn_sub.add_parser("pick", help="Record a manual practice suggestion in practice/picks.json")
     practice_start = learn_sub.add_parser("start", help="Create a workspace from a recorded practice pick")
     practice_start.add_argument("pick_number", type=int)
+    exam = learn_sub.add_parser("exam", help="Check or grade a submission in a separate private exam checkout")
+    exam.add_argument("--private-set", metavar="DIRECTORY")
+    exam.add_argument("--submission", metavar="FILE", help="JSON path relative to the private exam directory")
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -490,6 +493,9 @@ def main(argv=None) -> int:
             elif a.learn_cmd == "start":
                 from . import practice_projects
                 result = practice_projects.start(ROOT, a.pick_number)
+            elif a.learn_cmd == "exam":
+                from . import exams
+                result = exams.exam(ROOT, a.private_set, a.submission)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))

@@ -275,6 +275,8 @@ Each tool is adopted only where it beats what Kerf already does; the reason goes
   - [x] Expand starter ideas with verified Thingiverse, FIRST and VEX categories.
   - [ ] Add further approved MakerWorld categories and curated Studio requests.
 - [ ] Learning Mode phase 6, surprise exam (Codex OK for the grader code; the exam set lives in private repo kerf-exam that Spencer creates; until then `kerf learn exam` says so): scheduled exam runs, scores tracked over time; tests with a fake exam set
+  - [x] Grade complete, current submissions against an owner-provided local private set. Report due status and comparable aggregate scores.
+  - [ ] Owner supplies the private exam checkout and separately authorizes any scheduled execution.
 - [ ] Learning Mode phase 7, learning how to learn (Codex OK): per-project numbers (usage, review rounds, problems found late, exam score); when they stall, change one learning setting at a time and compare; strategies tagged with where they work; proven parts become modules (kerf/modules.py); test: a deliberately bad setting is noticed and corrected
 - [ ] Learning Mode phase 8, the switch (Codex OK): Studio corner switch (budget in tokens / runs per week, overnight 1-7 am ET, steps aside when other Kerf jobs run, what it's doing now, weekly report card whose claims match the diary, undo, off); `kerf learn run` is the local runner Studio starts, using kerf/agent.py (Claude, or Codex when Claude's usage is out); fences enforced in code: never edits checks / thresholds / catalog values / tests / review.json, no purchases or prints; tests
 
