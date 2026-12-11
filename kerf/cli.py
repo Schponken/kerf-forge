@@ -435,9 +435,10 @@ def main(argv=None) -> int:
     dy.add_argument("--log-session", nargs="?", const="auto", metavar="FILE", help="add a Claude Code session log's token usage to the project's diary (default: newest log)"); dy.add_argument("--label", default="")
     lb = sub.add_parser("lookback", help="Learning Mode look-back: lessons from the diaries, grouped across projects (learning/LESSONS.md)")
     lb.add_argument("project", nargs="?")
-    learn = sub.add_parser("learn", help="Inspect Learning Mode evidence and lesson scorecards")
+    learn = sub.add_parser("learn", help="Inspect Learning Mode evidence or pick a practice idea")
     learn_sub = learn.add_subparsers(dest="learn_cmd", required=True)
     learn_sub.add_parser("scorecards", help="Read recorded lesson evidence; does not start practice")
+    learn_sub.add_parser("pick", help="Record a manual practice suggestion in practice/picks.json")
     gate = learn_sub.add_parser("stages", help="Show which early design checks still need evidence")
     gate.add_argument("project")
     fw = sub.add_parser("firmware-check", help="compile + simulate the project's servo bring-up program (kerf/fwcheck.py)")
@@ -488,6 +489,9 @@ def main(argv=None) -> int:
             if a.learn_cmd == "scorecards":
                 from . import scorecards
                 result = scorecards.read(ROOT)
+            elif a.learn_cmd == "pick":
+                from . import practice
+                result = practice.pick(ROOT)
             else:
                 from . import project as P, stages
                 result = stages.status(P.load(a.project))

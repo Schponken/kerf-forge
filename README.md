@@ -70,6 +70,7 @@ independent review (design-reviewer subagent) → commit. You get `projects/<nam
 | `kerf new my_joint "My joint" --module servo_joint` | start an independent editable project from the bench servo joint, retaining its full contract |
 | `kerf verify` | the definition of done: tests, every project, every review current, every eval |
 | `kerf status` | one-screen overview |
+| `kerf learn pick` | suggest a practice exercise and record the suggestion locally in `practice/picks.json` |
 
 What to open after a build: `out/viewer.html` (assembly with joint sliders and explode), `out/bom.md` (shopping
 list), `out/ASSEMBLY.md`, `out/WIRING.md` + `out/wiring.svg`, `out/plates/*.3mf` (open in Bambu Studio).

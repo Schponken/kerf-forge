@@ -1,0 +1,52 @@
+[
+  {
+    "id": "desk-tray",
+    "mode": "new",
+    "category": "storage",
+    "family": "bench-storage",
+    "prompt": "Sketch an original parts tray that lets you retrieve small items with one hand.",
+    "source": "https://www.printables.com/tag/organizers"
+  },
+  {
+    "id": "cord-guide",
+    "mode": "new",
+    "category": "cable routing",
+    "family": "cable-retention",
+    "prompt": "Sketch a removable guide for unpowered cords on a desktop and define a simple retention check.",
+    "source": "https://www.printables.com/tag/cablemanagement"
+  },
+  {
+    "id": "bracket-revisit",
+    "mode": "revisit",
+    "category": "service access",
+    "family": "fastener-access",
+    "prompt": "Use the shelf bracket as a baseline and propose an alternate mounting layout that makes the fasteners easier to reach.",
+    "source": "projects/check_shelf_bracket/project.yaml",
+    "project": "check_shelf_bracket"
+  },
+  {
+    "id": "pan-tilt-revisit",
+    "mode": "revisit",
+    "category": "motion clearance",
+    "family": "joint-clearance",
+    "prompt": "Use the pan-tilt assembly as a baseline and propose a separate layout with more clearance to its rotation limits.",
+    "source": "projects/pan_tilt/project.yaml",
+    "project": "pan_tilt"
+  },
+  {
+    "id": "fastener-fit-drill",
+    "mode": "drill",
+    "category": "fastener fit",
+    "family": "hole-fit",
+    "prompt": "Use the screws category to specify a clearance-hole coupon and describe how you would measure the fit.",
+    "source": "catalog/hardware.json"
+  },
+  {
+    "id": "cable-retention-drill",
+    "mode": "drill",
+    "category": "cable routing",
+    "family": "cable-retention",
+    "prompt": "Define a removable-retention test for an unpowered desktop cord, including how you would judge easy release.",
+    "source": "https://www.printables.com/tag/cablemanagement"
+  }
+]

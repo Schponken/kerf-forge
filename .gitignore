@@ -39,3 +39,8 @@ docs/usability/**/*.jpeg
 docs/usability/**/*.webp
 !docs/usability/**/*-contact.jpg
 !docs/usability/**/*-contact.webp
+
+# Local Learning Mode suggestions
+/practice/picks.json
+/practice/.picks-*
+/practice/.picks.lock
