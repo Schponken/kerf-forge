@@ -1590,3 +1590,19 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 - Read the signed-in agreed artifact; latest user authorizes work now down to30% remaining. Phase4 scorecards delivered and52 combined focused tests pass; concurrent diary/record preservation and disclosure-focus regression covered. Unknown savings stayunknown; promotion is a proposal only.
 - Installed only scorecards, lessons, Studio backend/template with dated backup and exact-base hash guards. Effective next app restart; no live jobs/schedules launched.
 - Phase1 backend/CLI enrollment/export gate foundations tested but main checkbox remains open: Studio enrollment, detail-job enforcement and first full-batch proof remain. Phases5–8 remain open. No ready autonomous Learning Mode claim. See docs/status/LEARNING_IMPLEMENTATION.md.
+
+## 2026-12-11 — Learning Mode manual practice picker
+- `kerf learn pick` records a local suggestion under `practice/` and reports the sourced prompt, coverage, mix, wildcard status and recent similarities. The starter catalog uses Printables topic pages, the Kerf hardware catalog and existing design contracts.
+- Focused validation from PR #88 head e56951e with the picker changes applied passed 36 tests in 5.94 s, including the existing desktop/mobile Learning panel fixture and one existing browser-marker warning. No full batch or project check was needed for the picker.
+- Scope for this resumed session is recorded on the feature PR. The shared budget stop still reflects the prior session’s 30% reserve, so the shared claim tool declined the new item. The session uses the updated user authorization and leaves the shared stop in place.
+
+## 2026-12-11 — Practice workspaces and Studio acceptance
+- `kerf learn start <pick-number>` opens an editable workspace under `practice/workspaces/`. Revisit workspaces copy declared design sources into independent versions, with fresh stage markers and no inherited output or passing reviews.
+- Studio Learning publishes the selected workspace under a new project name only after checking the displayed source digest against the copied files. Stale selections and name conflicts leave both the original and the pending workspace available. Checks and review for the published copy remain separate.
+- Focused tests on the picker checkpoint f6c15067 with workspace changes applied passed 65 tests in 8.18 s, with one existing browser-marker warning. Reviewed the 1440px and 390px light/dark fixtures and exercised the two bundled revisit sources in temporary repositories. The visual detector reported existing findings outside the practice controls. No geometry, live jobs, application installation, or full batch.
+
+## 2026-12-11 — Broader practice ideas
+- Added original practice prompts informed by Thingiverse's workshop organization group, FIRST Tech Challenge inspection materials and VEX IQ sizing guidance. The catalog stores prompts and provenance links. Focused practice, workspace and CLI tests passed 16 cases in 1.95 s.
+
+## 2026-12-11 — ExtrudoAI resource review
+- Reviewed ExtrudoAI’s platform requirements and recorded the decision to defer adoption in AGENTS.md. Revisit if a deliverable requires native SOLIDWORKS or a reproduced geometry defect exposes a gap in Kerf’s per-operation checks.
