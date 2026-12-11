@@ -124,7 +124,13 @@ a{color:var(--info)}
 .tab.sel{color:var(--ink)}
 .body{padding:22px 30px 120px;animation:fadeIn .3s both}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.practice-workspaces{margin-block-end:16px}
+.practice-workspaces,.learning-controls{margin-block-end:16px}
+.learning-control-fields{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-block:12px}
+.learning-control-fields label{flex:1 1 128px;min-width:0;max-width:20ch}
+.learning-control-fields input{font-size:16px;margin-block-start:4px}
+.learning-controls [role=switch]{width:auto;margin-inline-end:6px}
+.learning-controls [role=alert]{color:var(--bad)}
+.learning-controls [role=alert]:empty{margin:0}
 .practice-workspaces article + article{border-block-start:1px solid var(--line);margin-block-start:18px;padding-block-start:14px}
 .practice-workspaces .row{flex-wrap:wrap;align-items:end}
 .practice-workspaces label{flex:1 1 220px;min-width:0;max-width:36ch}
@@ -1105,15 +1111,60 @@ async function showLearning() {
   const ticket = S.ticket;
   $("#main").innerHTML = `<div class="body"><p role="status">Loading lesson scorecards…</p></div>`;
   try {
-    const [d, practice] = await Promise.all([
-      api("/api/scorecards"), api("/api/practice").catch(e => ({error: e.message}))
+    const [d, practice, runtime] = await Promise.all([
+      api("/api/scorecards"), api("/api/practice").catch(e => ({error: e.message})),
+      api("/api/learning-runtime").catch(e => ({error: e.message}))
     ]);
     if (ticket !== S.ticket) return;
-    $("#main").innerHTML = `<div class="head"><h1>Learning</h1><p class="desc">Recorded observations of what lessons have helped. Historical problems alone do not count as applications or work saved. Promotions are proposals for approval.</p></div><div class="body">${renderPractice(practice)}${d.lessons.map(learningCard).join("") || '<div class="card"><p>No lessons recorded yet. Run a look-back after a project diary is available.</p></div>'}</div>`;
+    $("#main").innerHTML = `<div class="head"><h1>Learning</h1><p class="desc">Recorded observations of what lessons have helped. Historical problems alone do not count as applications or work saved. Promotions are proposals for approval.</p></div><div class="body">${renderLearningRuntime(runtime)}${renderPractice(practice)}${d.lessons.map(learningCard).join("") || '<div class="card"><p>No lessons recorded yet. Run a look-back after a project diary is available.</p></div>'}</div>`;
   } catch (e) {
     if (ticket === S.ticket) $("#main").innerHTML = `<div class="body"><div class="banner bad" role="alert">Couldn’t load scorecards: ${esc(e.message)}</div><button onclick="showLearning()">Try again</button></div>`;
   }
 }
+function runtimeAvailability(data) {
+  const usage = data.usage || {};
+  const count = value => value == null ? "Unknown" : value.toLocaleString();
+  return `<p class="note">1:00–7:00 a.m. Eastern time</p>
+    <p class="note">This week · Runs started: ${count(usage.runs_started)} · Tokens: ${count(usage.tokens)}</p>
+    <p>${data.eligible ? "The current eligibility checks pass." : esc((data.reasons || []).join(" "))}</p>
+    ${data.runner_ready ? "" : '<p class="note">Local runner setup pending.</p>'}`;
+}
+function renderLearningRuntime(data) {
+  if (!data.settings && !data.error) return "";
+  const settings = data.settings || {};
+  return `<section class="card learning-controls"><h2>Overnight practice</h2>
+    ${data.error ? `<p role="alert">${esc(data.error)}</p>` : `
+    <div data-runtime-status role="status">${runtimeAvailability(data)}</div>
+    <form onsubmit="saveLearningRuntime(event)">
+      <label><input type="checkbox" role="switch" name="enabled"${settings.enabled ? " checked" : ""}> Allow overnight practice</label>
+      <div class="learning-control-fields">
+        <label>Runs per week <input type="number" name="runLimit" min="1" max="9007199254740991" step="1" value="${esc(settings.weekly_run_limit)}"></label>
+        <label>Tokens per week <input type="number" name="tokenLimit" min="1" max="9007199254740991" step="1" value="${esc(settings.weekly_token_limit)}"></label>
+        <button class="primary" type="submit">Save controls</button>
+      </div>
+      <p role="alert"></p>
+    </form>`}</section>`;
+}
+async function saveLearningRuntime(event) {
+  event.preventDefault();
+  const form = event.currentTarget, button = form.querySelector("button");
+  const error = form.querySelector("[role=alert]"), status = form.parentElement.querySelector("[data-runtime-status]");
+  const number = input => input.value === "" ? null : input.valueAsNumber;
+  button.disabled = true;
+  button.textContent = "Saving…";
+  error.textContent = "";
+  try {
+    const result = await api("/api/learning-runtime", {enabled: form.elements.enabled.checked,
+      weekly_run_limit: number(form.elements.runLimit), weekly_token_limit: number(form.elements.tokenLimit)});
+    status.innerHTML = `<p>Controls saved.</p>${runtimeAvailability(result)}`;
+  } catch (e) {
+    error.textContent = e.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save controls";
+  }
+}
+
 function renderPractice(data) {
   const workspaces = data.workspaces || [];
   return `<section class="card practice-workspaces"><h2>Practice workspaces</h2>${data.error ? `<p class="bad" role="alert">${esc(data.error)}</p>` :

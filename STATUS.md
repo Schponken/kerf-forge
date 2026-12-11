@@ -1619,3 +1619,7 @@ _Older entries: docs/status/STATUS-archive-to-2026-11-01.md (read only when you 
 - Two comparable, independent passing baseline reports with no improvement can start one manual picker trial. It changes only whether unseen categories or similar families rank first. The picker tags each affected non-wildcard pick, and the existing mode balance and wildcard cadence still apply.
 - Completion requires the frozen baseline and a numbered pick tied to the active trial. Completing or cancelling restores the saved priority. Mixed or insufficient evidence retains the baseline, and an improvement remains a proposal.
 - Focused strategy, practice, workspace, CLI, diary and exam tests passed 43 in 6.15 s using synthetic fixtures. Cross-scenario trial evidence and any automation remain open.
+
+## 2026-12-11 — Overnight Learning control layer
+- Studio Learning saves the off-by-default switch and positive weekly run and token limits. Eligibility uses 1:00–7:00 a.m. America/New_York, an Eastern Monday meter boundary and current Studio job priority. The CLI reports unknown job activity outside Studio. Missing and stale measurements remain unknown.
+- Focused Learning controls, Studio, practice, strategy and CLI tests passed 42 in 7.61 s, with one existing browser-marker warning. Verified desktop and mobile against both themes. The local runner, provider accounting, scheduling, weekly report and undo remain separate.
